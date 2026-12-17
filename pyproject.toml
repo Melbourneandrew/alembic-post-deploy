@@ -1,0 +1,34 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.13"]
+build-backend = "uv_build"
+
+[project]
+name = "alembic-post-deploy"
+version = "0.1.0"
+description = "Run deferred Alembic migration steps after application rollout."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["alembic>=1.18", "sqlalchemy>=2.0", "filelock>=3.16"]
+
+[project.urls]
+Repository = "https://github.com/Melbourneandrew/alembic-post-deploy"
+Documentation = "https://melbourneandrew.github.io/alembic-post-deploy/"
+
+[project.scripts]
+alembic-pd = "alembic_post_deploy.cli:main"
+
+[dependency-groups]
+dev = ["ruff", "pyright", "pytest", "pytest-cov", "hypothesis", "aiosqlite"]
+
+[tool.pyright]
+typeCheckingMode = "strict"
+include = ["src", "tests"]
+pythonVersion = "3.11"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","B","I","UP","SIM","C4","RUF"]
