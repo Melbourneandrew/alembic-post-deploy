@@ -94,7 +94,10 @@ export default async function Page({ params }: Props) {
       </nav>
       <article id="content">
         <h1>{title}</h1>
-        <p className="lead">{description}</p>
+        <p className="lead">
+          {description}{" "}
+          {page.slugs.length === 0 && <Link href="/why/">Why?</Link>}
+        </p>
         <Body
           components={{
             pre: CodeBlock,

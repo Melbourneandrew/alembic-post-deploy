@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Keep schema changes and post-deploy work in the same Alembic revision.
+description: Run part of an Alembic migration before you deploy and the rest once the new code is live.
 ---
 
 ## Install
@@ -11,9 +11,9 @@ uv add alembic-post-deploy
 
 Follow [Project Setup](/setup/) once to connect the extension to Alembic. Requires Python 3.11+.
 
-## Add a Deferred Step
+## Add a Post-Deploy Step
 
-If `upgrade()` creates a `notes` table, you can defer an optional index until [after rollout](/why/).
+If `upgrade()` creates the `notes` table, add `post_deploy()` to the same revision to build an optional index after rollout.
 
 ```python
 def post_deploy() -> None:
@@ -26,7 +26,7 @@ def post_deploy() -> None:
 uv run alembic upgrade heads
 ```
 
-Roll out the app. Once old workers have exited, run the deferred steps.
+Roll out the app. Once old workers have exited, run the post-deploy steps.
 
 ```bash
 uv run alembic-pd post_deploy
