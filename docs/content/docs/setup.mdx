@@ -5,7 +5,24 @@ description: Use your existing connection, metadata and Alembic configuration.
 
 ## Existing Project
 
-In the online section of `env.py`, replace `context.configure` with `configure_context`. Keep your existing Alembic arguments, transaction block and `context.run_migrations()` call.
+In `env.py`, import `configure` and add `**configure()` to your online `context.configure()` call. Keep the surrounding transaction block and `context.run_migrations()` unchanged.
+
+```python
+from alembic import context
+from alembic_post_deploy import configure
+
+context.configure(
+    connection=connection,
+    target_metadata=target_metadata,
+    **configure(),
+)
+```
+
+For an already upgraded database, run `uv run alembic-pd init_ledger` once. This creates empty history. Review pending steps before running them. Restore lost history from backup.
+
+## Custom Alembic Options
+
+`configure()` supplies `include_name`, `on_version_apply` and `transaction_per_migration`. If you already pass any of these to `context.configure()`, replace that call with `configure_context()` and keep your existing arguments. The wrapper combines your settings with the post-deploy hooks. Omit `**configure()` in this case.
 
 ```python
 from alembic_post_deploy import configure_context
@@ -13,13 +30,12 @@ from alembic_post_deploy import configure_context
 configure_context(
     connection=connection,
     target_metadata=target_metadata,
-    table_name="alembic_post_deploy",
+    include_name=include_name,
+    transaction_per_migration=True,
 )
 ```
 
-Existing filters and revision callbacks still run.
-
-For an already upgraded database, run `uv run alembic-pd init_ledger` once. This creates empty history. Review pending steps before running them. Restore lost history from backup.
+To customize the tracking table, pass `table_name` to either `configure()` or `configure_context()`.
 
 ## New Project
 

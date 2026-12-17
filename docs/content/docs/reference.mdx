@@ -35,21 +35,23 @@ Alembic records the schema's current heads in its version table. The extension t
 
 ## Observe Execution
 
-Pass synchronous callbacks to `configure_context()` or `configure()` in your online environment. Each callback receives one immutable `StepEvent`.
+Pass synchronous callbacks to `configure()` or `configure_context()` in your online environment. Each callback receives one immutable `StepEvent`.
 
 ```python
 import logging
-from alembic_post_deploy import StepEvent, configure_context
+
+from alembic import context
+from alembic_post_deploy import StepEvent, configure
 
 log = logging.getLogger(__name__)
 
 def finished(event: StepEvent) -> None:
     log.info("Completed %s in %.3fs", event.revision, event.elapsed_seconds)
 
-configure_context(
+context.configure(
     connection=connection,
     target_metadata=target_metadata,
-    on_step_complete=finished,
+    **configure(on_step_complete=finished),
 )
 ```
 

@@ -3,7 +3,7 @@
 [![PyPI version](https://img.shields.io/pypi/v/alembic-post-deploy?label=PyPI&logo=pypi&logoColor=white)](https://pypi.org/project/alembic-post-deploy/)
 [![License](https://img.shields.io/github/license/Melbourneandrew/alembic-post-deploy)](https://github.com/Melbourneandrew/alembic-post-deploy/blob/main/LICENSE)
 
-Run part of an Alembic migration after your deployment finishes. Inspired by [GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/).
+Run part of an Alembic migration after your deployment finishes. Build an optional index without delaying the rollout, or drop an obsolete column once old workers have exited and the rollback window has closed. Inspired by [GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/).
 
 ## Install
 
@@ -15,20 +15,22 @@ The package installs `alembic-pd`, which runs Alembic’s built-in commands and 
 
 For a new project, run `uv run alembic-pd init_post_deploy migrations` and set your database URL in `alembic.ini`.
 
-Already using Alembic? Replace the online `context.configure` call in `env.py` with `configure_context`, keep your existing arguments and run `uv run alembic-pd init_ledger` once on each existing database.
+Already using Alembic? Add `**configure()` to the online `context.configure()` call in `env.py`.
 
 ```python
-from alembic_post_deploy import configure_context
+from alembic import context
+from alembic_post_deploy import configure
 
-configure_context(
+context.configure(
     connection=connection,
     target_metadata=target_metadata,
+    **configure(),
 )
 ```
 
-See the [setup documentation](https://melbourneandrew.github.io/alembic-post-deploy/setup/) for database permissions and connection settings.
+If you already pass `include_name`, `on_version_apply` or `transaction_per_migration`, follow the [custom setup instructions](https://melbourneandrew.github.io/alembic-post-deploy/setup/#custom-alembic-options) to avoid duplicate arguments.
 
-Already track completed work? [Import those revisions](https://melbourneandrew.github.io/alembic-post-deploy/setup/#bring-over-completed-steps) before your first run.
+Run `uv run alembic-pd init_ledger` once on each existing database. Already track completed work? [Import those revisions](https://melbourneandrew.github.io/alembic-post-deploy/setup/#bring-over-completed-steps) before your first run.
 
 ## Write one revision
 
