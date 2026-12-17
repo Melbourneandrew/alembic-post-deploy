@@ -1,31 +1,21 @@
 ---
-title: Writing revisions
+title: Writing Revisions
 description: Put work in the earliest phase that needs its result.
 ---
 
-## Before rollout
+## Choosing a Phase
 
-Use `upgrade()` for schema changes the new application requires. During a rolling deployment, old processes must also be able to run against that schema.
+- `upgrade()` prepares the schema for new code while old processes still run.
+- `post_deploy()` handles changes that can wait. Omit it if there’s nothing to do. Even `pass` counts as a step.
 
-## After rollout
-
-Add an ordinary zero-argument function to the revision. It uses Alembic operations in the same way as `upgrade()`.
-
-```python
-def post_deploy() -> None:
-    op.create_index("ix_notes_title", "notes", ["title"])
-```
-
-Omit the function when there is no deferred work. A function containing only `pass` still counts as a step.
-
-## Transaction ownership
+## Transaction Ownership
 
 Let the runner commit each step. Do not call `commit()` or `rollback()` on `op.get_bind()`, replace the connection or leave a savepoint open. A manually committed change may already be durable even if the runner rejects the step. Avoid engine-wide `AUTOCOMMIT`. Use Alembic’s `autocommit_block()` only around operations that require it.
 
-## Independent commits
+## Independent Commits
 
 DDL on some databases and operations inside `autocommit_block()` can commit before the completion record is written. A crash in between leaves a pending step whose effects may already exist. Inspect the database before retrying and make independently committed changes safe to repeat.
 
-## Async applications
+## Async Applications
 
 You can initialize an async environment with `uv run alembic-pd init_post_deploy -t async migrations`. The environment handles the async connection. Like `upgrade()`, the revision's `post_deploy()` must be a regular synchronous function that returns `None`.

@@ -43,6 +43,9 @@ try {
         await page.evaluate(() => navigator.clipboard.readText()),
         await page.locator("pre").first().textContent(),
       );
+      await page.getByRole("link", { name: "Why Post-Deploy?" }).last().click();
+      await page.waitForURL(base + "why/**", { timeout: 4000 });
+      assert.equal(await page.locator('article a[href^="https://docs.github.com/"]').count(), 1);
       await page.getByRole("button", { name: "Search docs" }).click();
       await page.getByRole("searchbox").fill("downgrades");
       await page

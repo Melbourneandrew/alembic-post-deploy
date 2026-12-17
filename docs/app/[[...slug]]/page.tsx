@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowLeft,
   BookOpen,
+  Lightbulb,
   Settings2,
   FileCode2,
   Rocket,
@@ -19,8 +20,9 @@ import { Outline } from "../outline";
 type Props = { params: Promise<{ slug?: string[] }> };
 const sections = [
   {
-    title: "Getting started",
+    title: "Getting Started",
     pages: [
+      ["why", Lightbulb],
       ["", BookOpen],
       ["setup", Settings2],
     ],

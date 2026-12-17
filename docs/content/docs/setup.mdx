@@ -1,11 +1,11 @@
 ---
-title: Project setup
+title: Project Setup
 description: Use your existing connection, metadata and Alembic configuration.
 ---
 
-## Existing project
+## Existing Project
 
-Install with `uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git`. In the online section of `env.py`, replace `context.configure` with `configure_context`. Keep your existing Alembic arguments, transaction block and `context.run_migrations()` call.
+In the online section of `env.py`, replace `context.configure` with `configure_context`. Keep your existing Alembic arguments, transaction block and `context.run_migrations()` call.
 
 ```python
 from alembic_post_deploy import configure_context
@@ -17,45 +17,36 @@ configure_context(
 )
 ```
 
-The wrapper composes your existing name filter and revision callbacks. Generated environments use the equivalent `context.configure(..., **configure())` form. Use one form per environment.
+Existing filters and revision callbacks still run.
 
-If the database already has revisions, run `uv run alembic-pd init_ledger` once on adoption. It creates empty completion history. Review historical steps before running them. If the tracking table was lost, restore it from a backup instead.
+For an already upgraded database, run `uv run alembic-pd init_ledger` once. This creates empty history. Review pending steps before running them. Restore lost history from backup.
 
-## Bring over completed steps
-
-Stop the old runner first. Set `table_name` to a fresh destination in the Alembic version table’s schema. Keep the old table in place until you have verified the import. The example assumes every row in `old_history` represents completed work.
-
-```bash
-uv run alembic-pd init_ledger
-uv run alembic-pd post_deploy_import old_history
-uv run alembic-pd -x apply=true post_deploy_import old_history
-uv run alembic-pd post_deploy_status
-```
-
-Preview lists only new entries. The command reads `revision_id` by default. Use `-x revision_column=rev` for a different column or `-x source_schema=archive` for another schema. The import rejects unknown or unapplied steps before writing. It records exact IDs together and leaves gaps pending. It never edits the source.
-
-If the old table includes failed or running attempts, provide a view filtered to completed rows. Never point the destination at an incompatible source table.
-
-## New project
+## New Project
 
 ```bash
 uv run alembic-pd init_post_deploy migrations
 ```
 
-This starts with the Alembic template, wires in the online hooks and adds a commented `post_deploy()` function to `script.py.mako`. Configure the database URL as you would for Alembic.
+Set your Alembic database URL. The generated environment includes the hooks and a commented `post_deploy()` stub.
 
-## Database connection
+## Bring over Completed Steps
 
-Use one online database per invocation. For SQLite, use a file-backed database. Multiple commands need to share the same data and lock file. For other databases install the SQLAlchemy driver used by your application.
+Stop the old runner. Use a new destination table and a source table or view containing **only completed revisions**. Preview the import before applying it.
 
-## Locks and permissions
+```bash
+uv run alembic-pd post_deploy_import old_history
+uv run alembic-pd -x apply=true post_deploy_import old_history
+uv run alembic-pd post_deploy_status
+```
 
-The runner needs permission to read and write the completion table, and to create it during setup. It takes a lock before planning and releases it after the last step. A competing runner exits immediately. Keep the same database session for the whole command, including across commits. Transaction pooling can break session locks.
+The source stays unchanged. Only applied, deferred IDs qualify. Override the default `revision_id` column with `-x revision_column=rev` or specify a schema with `-x source_schema=archive`.
+
+## Locks and Permissions
+
+Use one idle connection with a stable session across commits. Avoid transaction pooling. The runner needs permission to create, read and write the completion table. A competing runner exits immediately.
 
 - **PostgreSQL** uses session advisory locks.
 - **MySQL and MariaDB** use named locks on the server. Connect every runner to the same writable server.
 - **SQL Server** uses a session-owned application lock.
 - **Oracle** uses `DBMS_LOCK`. Ask your database administrator to grant the migration user execute permission on that package. For Alembic’s `autocommit_block()`, the Oracle driver may also need access to `V$TRANSACTION` to read the current isolation level. Test this with your migration role before scheduling an independently committed step.
 - **SQLite** uses a sidecar lock file next to the database. Use a writable local directory and the same database path for every runner.
-
-These locks coordinate deferred commands only. Schedule ordinary Alembic upgrades and downgrades separately. Give the runner a connection without a transaction already in progress.

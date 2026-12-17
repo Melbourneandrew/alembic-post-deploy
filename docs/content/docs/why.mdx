@@ -1,0 +1,22 @@
+---
+title: Why Post-Deploy?
+description: During a rolling deploy, two versions of your app share one database.
+---
+
+## What Can Break?
+
+Suppose you remove `users.nickname` from your app. If `upgrade()` drops the column before the rollout, an old worker can still query it. That query fails, even if the new code works perfectly.
+
+## When to Drop the Column
+
+1. Keep the column while you deploy code that no longer reads or writes it.
+2. Wait for old workers to drain and for the rollback window to close.
+3. Run `post_deploy()` to drop the column. If you still need to roll back to code that uses it, defer the drop to a later release.
+
+Your deployment pipeline decides when to run the command. Alembic tracks schema revisions, and the extension records which deferred steps finished.
+
+## Further Reading
+
+- [GitHub’s report on a column removal incident](https://github.blog/news-insights/company-news/github-availability-report-august-2025/)
+- [GitHub Actions deployment environments and protection rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
+- [GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/), the inspiration for this extension

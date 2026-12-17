@@ -1,37 +1,22 @@
 ---
 title: Deployment
-description: Give the rollout and the migration runner separate checkpoints.
+description: Run each command in its own process. Keep schema migrations and deferred work separate.
 ---
 
-## Before deployment
+## Rollout
 
-```bash
-uv run alembic upgrade heads
-```
+1. Run `uv run alembic upgrade heads`. Stop if it fails.
+2. Deploy the app and wait for old workers to exit.
+3. Review `uv run alembic-pd post_deploy_status`, then run `uv run alembic-pd post_deploy`.
 
-Check that the upgrade succeeded. Roll out the application and wait until old processes that depend on the previous schema have drained.
+## Overlapping Releases
 
-## After deployment
-
-```bash
-uv run alembic-pd post_deploy_status
-uv run alembic-pd post_deploy
-```
-
-Each invocation reads the database's applied revisions. It follows dependencies across branches, skips completed steps and runs parents before children. Serialize upgrades and downgrades with these commands.
-
-## Overlapping releases
-
-If a later release might upgrade the database before this rollout finishes, supply the revision shipped with this release. Replace `abc` with its actual ID.
+If another release can upgrade the database during rollout, limit work to this release’s applied revision and its ancestors. Replace `abc` with the revision ID.
 
 ```bash
 uv run alembic-pd -x through=abc post_deploy
 ```
 
-This includes the target and its ancestors. It excludes work from unrelated branches or later revisions. The target must already be applied.
+## Branch Order
 
-## Ordering across branches
-
-Alembic supplies the order, including merge parents and `depends_on`. Two independent revisions can change places across processes. If step B requires A, declare the dependency in your revision graph. A failure stops the run, so the set of independent steps already finished can differ too.
-
-Use a dedicated process for each Alembic command. Alembic’s operation and environment proxies are shared across threads. The extension rejects concurrent deferred commands in one process.
+Alembic visits parents before children, including merge parents and `depends_on`. Independent steps can change order between runs. Declare any required dependency explicitly.

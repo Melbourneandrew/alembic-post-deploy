@@ -1,66 +1,35 @@
 ---
 title: Quickstart
-description: Keep schema changes and deferred work in one Alembic revision. Choose when each part runs.
+description: Keep schema changes and post-deploy work in the same Alembic revision.
 ---
 
-## Install the package
-
-From a fresh Python project, install the extension and create an Alembic environment. You need Python 3.11 or newer.
+## Install
 
 ```bash
 uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git
-uv run alembic-pd init_post_deploy migrations
 ```
 
-Already using Alembic? Follow the [existing project instructions](/setup/) instead of initializing again.
+Follow [Project Setup](/setup/) once to connect the extension to Alembic. Requires Python 3.11+.
 
-After the first PyPI release, the install command will be `uv add alembic-post-deploy`.
+## Add a Deferred Step
 
-## Create a revision
-
-For a local example, set `sqlalchemy.url = sqlite:///demo.db` in `alembic.ini`. Then generate an empty revision.
-
-```bash
-uv run alembic revision -m "Create notes"
-```
-
-Keep the generated identifiers. Replace the functions in the new revision under `migrations/versions/` with the following.
+If `upgrade()` creates a `notes` table, you can defer an optional index until [after rollout](/why/).
 
 ```python
-def upgrade() -> None:
-    op.create_table(
-        "notes",
-        sa.Column("id", sa.Integer, primary_key=True),
-        sa.Column("title", sa.String(160)),
-    )
-
-
 def post_deploy() -> None:
     op.create_index("ix_notes_title", "notes", ["title"])
-
-
-def downgrade() -> None:
-    op.drop_table("notes")
 ```
 
-## Run both phases
-
-First, create the table and check which steps are waiting.
+## Deploy
 
 ```bash
 uv run alembic upgrade heads
-uv run alembic-pd post_deploy_status
 ```
 
-Deploy the application. Once the rollout finishes, run the deferred step. For this local demo you can continue immediately.
+Roll out the app. Once old workers have exited, run the deferred steps.
 
 ```bash
 uv run alembic-pd post_deploy
-uv run alembic-pd post_deploy_status
 ```
 
-The first command creates the index. The second prints `Pending: none`. Running the first command again skips the completed revision.
-
-## Why two phases?
-
-Index creation can take longer than a rollout. If the application can run without the index, you can move that work out of the deployment path. The idea comes from [GitLab's post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/).
+The runner skips completed steps. Use `uv run alembic-pd post_deploy_status` to see what’s pending.

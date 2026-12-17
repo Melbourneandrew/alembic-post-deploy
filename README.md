@@ -2,11 +2,9 @@
 
 Run part of an Alembic migration after the new application is live.
 
-[Documentation](https://melbourneandrew.github.io/alembic-post-deploy/) · [Inspired by GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/)
+[Why Post-Deploy?](https://melbourneandrew.github.io/alembic-post-deploy/why/) · [Documentation](https://melbourneandrew.github.io/alembic-post-deploy/) · [Inspired by GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/)
 
 ## Install
-
-Until the first PyPI release, install from GitHub.
 
 ```sh
 uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git

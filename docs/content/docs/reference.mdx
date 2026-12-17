@@ -1,5 +1,5 @@
 ---
-title: Command reference
+title: Command Reference
 description: Use the extended Alembic CLI or call the same commands from Python.
 ---
 
@@ -29,11 +29,11 @@ executed = command.post_deploy(config, through="abc")
 
 Replace `abc` with an applied revision ID. Both commands return tuples of revision IDs. Omit `through` to include all applied branches.
 
-## Completion history
+## Completion History
 
 Alembic records the schema's current heads in its version table. The extension tracks completed steps separately in `alembic_post_deploy`. The environment hooks exclude this table from autogeneration.
 
-## Observe execution
+## Observe Execution
 
 Pass synchronous callbacks to `configure_context()` or `configure()` in your online environment. Each callback receives one immutable `StepEvent`.
 

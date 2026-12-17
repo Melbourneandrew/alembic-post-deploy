@@ -28,7 +28,7 @@ export function Outline({ items }: { items: TOCItemType[] }) {
   }, [items]);
   return (
     <aside>
-      <strong>On this page</strong>
+      <strong>On This Page</strong>
       {items.map((t) => (
         <a
           key={t.url}

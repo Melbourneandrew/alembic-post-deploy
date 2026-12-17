@@ -3,7 +3,7 @@ title: Recovery
 description: Find the first unfinished revision and decide whether it is safe to repeat.
 ---
 
-## Interrupted work
+## Interrupted Work
 
 The runner stops at the first failure. Check `post_deploy_status`, inspect the failed operation and repair partial changes before running `post_deploy` again. Previously completed steps remain recorded.
 
@@ -15,7 +15,7 @@ Write `downgrade()` to handle both possible states. The deferred function may ha
 
 Alembic's `stamp` command does not execute migration functions. It leaves completion history unchanged. Reconcile discrepancies before running deferred work again.
 
-## Historical work
+## Historical Work
 
 Only baseline work you have independently verified as complete. Preview the revisions through an applied target first.
 
