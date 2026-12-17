@@ -13,12 +13,14 @@ Use Python 3.11 or newer. [Connect your Alembic environment](/setup/) or [start 
 
 ## Add a Post-Deploy Step
 
-Suppose `upgrade()` creates a `notes` table. If the app can run without a title index, add this function to the same revision and build the index after rollout.
+If `upgrade()` creates a `notes` table, add this function to the same revision to build an optional index after rollout.
 
 ```python
 def post_deploy() -> None:
     op.create_index(
-        "ix_notes_title", "notes", ["title"]
+        "ix_notes_title",
+        "notes",
+        ["title"],
     )
 ```
 
