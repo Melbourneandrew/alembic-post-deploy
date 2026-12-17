@@ -3,9 +3,9 @@
 [![PyPI version](https://img.shields.io/pypi/v/alembic-post-deploy?label=PyPI&logo=pypi&logoColor=white)](https://pypi.org/project/alembic-post-deploy/)
 [![License](https://img.shields.io/github/license/Melbourneandrew/alembic-post-deploy)](https://github.com/Melbourneandrew/alembic-post-deploy/blob/main/LICENSE)
 
-Run part of an Alembic migration after the new application is live.
+Run part of an Alembic migration after your deployment finishes. Inspired by [GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/).
 
-[Why Post-Deploy?](https://melbourneandrew.github.io/alembic-post-deploy/why/) · [Documentation](https://melbourneandrew.github.io/alembic-post-deploy/) · [Inspired by GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/)
+[Why Post-Deploy?](https://melbourneandrew.github.io/alembic-post-deploy/why/) · [Documentation](https://melbourneandrew.github.io/alembic-post-deploy/)
 
 ## Install
 
