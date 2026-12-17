@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Check the executable implementation first, then the bounded TLA+ abstraction.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+uv run --locked pytest -q tests/test_{transactions,recovery,ledger,locking,planner}.py
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+jar=${TLA2TOOLS:-"$work/tla2tools.jar"}
+if [[ -z ${TLA2TOOLS:-} ]]; then
+    curl --retry 3 -fsSL https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar -o "$jar"
+fi
+echo "b6cd3c359d6b9f5ee8af6699fb8e0e87606cbbff644954fbe79fd8f4b68da6f7  $jar" | shasum -a 256 -c -
+jar=$(cd "$(dirname "$jar")" && printf '%s/%s' "$PWD" "$(basename "$jar")")
+cp verification/Recovery.{tla,cfg} "$work/"
+cd "$work"
+
+check_model() {
+    "${JAVA:-java}" -XX:+UseParallelGC -Xmx512m -cp "$jar" tlc2.TLC \
+        -noGenerateSpecTE -workers 1 -config "$1" Recovery
+}
+
+check_model Recovery.cfg
+# Require the expected rule and a genuine TLC counterexample, not a parse or tool error.
+counterexample() {
+    local fault=$1 expected=$2 status=0
+    echo "Counterexample expected for $fault ($expected)"
+    check_model "$fault.cfg" >"$fault.log" 2>&1 || status=$?
+    if [[ $status != 12 ]] || ! grep -Fq "Invariant $expected is violated." "$fault.log"; then
+        cat "$fault.log"
+        echo "Missing expected counterexample for $fault" >&2
+        exit 1
+    fi
+    grep -E '^State [0-9]+:' "$fault.log"
+}
+for case_name in unlocked:Exclusive staleMarker:CurrentHistory lostTransaction:MarkerHasEffect \
+                 skipParent:ParentFirst rerun:OnlyPending earlyCommit:TransactionalPair; do
+    fault=${case_name%:*}
+    sed "s/Fault = \"none\"/Fault = \"$fault\"/" Recovery.cfg >"$fault.cfg"
+    counterexample "$fault" "${case_name#*:}"
+done
+
+# Reachability witness with no mutation. A durable effect may be repeated after a crash.
+cp Recovery.cfg replay.cfg
+echo 'INVARIANT NoCompletedReplay' >>replay.cfg
+counterexample replay NoCompletedReplay
