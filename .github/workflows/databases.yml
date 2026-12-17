@@ -80,7 +80,7 @@ jobs:
           GRANT EXECUTE ON SYS.DBMS_LOCK TO apd;
           EXIT
           SQL
-      - name: Test locks, commit, recovery and downgrade
+      - name: Test contention, session loss, separate ledgers, autocommit recovery and downgrade
         env:
           APD_TEST_URL: ${{ matrix.url }}
-        run: uv run --locked --with '${{ matrix.driver }}' python -m pytest -q tests/test_databases.py
+        run: uv run --locked --with '${{ matrix.driver }}' python -m pytest -v --tb=short tests/test_databases.py
