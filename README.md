@@ -1,5 +1,11 @@
 # alembic-post-deploy
 
+[![PyPI version](https://img.shields.io/pypi/v/alembic-post-deploy?label=PyPI&logo=pypi&logoColor=white)](https://pypi.org/project/alembic-post-deploy/)
+[![Requires Python](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fpypi.org%2Fpypi%2Falembic-post-deploy%2Fjson&query=%24.info.requires_python&label=python&color=3776AB&logo=python&logoColor=white)](https://pypi.org/project/alembic-post-deploy/)
+[![CI](https://img.shields.io/github/actions/workflow/status/Melbourneandrew/alembic-post-deploy/ci.yml?branch=main&label=CI&logo=githubactions&logoColor=white)](https://github.com/Melbourneandrew/alembic-post-deploy/actions/workflows/ci.yml)
+[![Live database tests](https://img.shields.io/github/actions/workflow/status/Melbourneandrew/alembic-post-deploy/databases.yml?branch=main&label=databases)](https://github.com/Melbourneandrew/alembic-post-deploy/actions/workflows/databases.yml)
+[![License](https://img.shields.io/github/license/Melbourneandrew/alembic-post-deploy)](https://github.com/Melbourneandrew/alembic-post-deploy/blob/main/LICENSE)
+
 Run part of an Alembic migration after the new application is live.
 
 [Why Post-Deploy?](https://melbourneandrew.github.io/alembic-post-deploy/why/) · [Documentation](https://melbourneandrew.github.io/alembic-post-deploy/) · [Inspired by GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/)
