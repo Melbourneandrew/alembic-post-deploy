@@ -82,3 +82,16 @@ def test_missing_parent(tmp_path: Path) -> None:
     (versions / "orphan.py").write_text("revision = 'orphan'\ndown_revision = 'absent'\n")
     with pytest.warns(UserWarning), pytest.raises(CommandError):
         plan(ScriptDirectory(str(tmp_path)), ("orphan",), frozenset())
+
+
+@pytest.mark.parametrize("through", ["", "root@", "base", "absent"])
+def test_invalid_bound(scripts: ScriptDirectory, through: str) -> None:
+    with pytest.raises(CommandError):
+        plan(scripts, ("ordinary",), frozenset(), through)
+
+
+def test_applied_bound_includes_only_its_ancestry(scripts: ScriptDirectory) -> None:
+    selected = plan(scripts, ("ordinary",), frozenset(), "right")
+    assert [s.revision for s in selected] == ["root", "right"]
+    dependency = plan(scripts, ("ordinary",), frozenset(), "dependency")
+    assert [s.revision for s in dependency] == ["dependency"]
