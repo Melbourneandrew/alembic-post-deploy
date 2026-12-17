@@ -4,7 +4,7 @@ import inspect
 from enum import StrEnum
 
 from alembic.migration import MigrationContext
-from alembic.script import ScriptDirectory
+from alembic.script import Script, ScriptDirectory
 from alembic.util import CommandError
 
 from . import ledger
@@ -42,23 +42,38 @@ def run(
             ledger.initialize(connection, schema)
             connection.commit()
             return ()
+        session = connection.connection
         heads = context.get_current_heads()
-        completed = ledger.recorded(connection, schema) if heads else frozenset[str]()
+        completed = ledger.recorded(connection, schema, allow_missing=not heads)
         steps = plan(scripts, heads, completed, through)
         connection.rollback()
-        if action in (Action.RUN, Action.BASELINE):
-            for script in steps:
-                try:
-                    # Same per-revision boundary Alembic uses for upgrade steps.
-                    with context.begin_transaction(_per_migration=True):
-                        if action == Action.RUN:
-                            fn = getattr(script.module, POST_DEPLOY.function_name)
-                            if inspect.iscoroutinefunction(fn):
-                                raise CommandError("post_deploy must be synchronous")
-                            fn()
-                        ledger.record(
-                            connection, schema, script.revision, baseline=action == Action.BASELINE
-                        )
-                except Exception as exc:
-                    raise CommandError(f"Post-deploy failed at {script.revision}: {exc}") from exc
+        if action in (Action.STATUS, Action.PREVIEW):
+            return tuple(step.revision for step in steps)
+
+        for script in steps:
+            try:
+                # Same per-revision boundary Alembic uses for upgrade steps.
+                with context.begin_transaction(_per_migration=True):
+                    if action == Action.RUN:
+                        _invoke(script)
+                    if (
+                        connection.closed
+                        or connection.invalidated
+                        or connection.connection is not session
+                    ):
+                        raise CommandError("Lost the post-deploy session")
+                    ledger.record(
+                        connection, schema, script.revision, baseline=action == Action.BASELINE
+                    )
+            except Exception as exc:
+                raise CommandError(f"Post-deploy failed at {script.revision}: {exc}") from exc
         return tuple(step.revision for step in steps)
+
+
+def _invoke(script: Script) -> None:
+    fn = getattr(script.module, POST_DEPLOY.function_name)
+    result = fn()
+    if inspect.iscoroutine(result):
+        result.close()
+    if result is not None:
+        raise CommandError("post_deploy must be synchronous and return None")

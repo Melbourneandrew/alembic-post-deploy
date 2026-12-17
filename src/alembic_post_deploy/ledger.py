@@ -31,7 +31,9 @@ def initialize(connection: Connection, schema: str | None) -> None:
     _table(schema).create(connection, checkfirst=True)
 
 
-def recorded(connection: Connection, schema: str | None) -> frozenset[str]:
+def recorded(
+    connection: Connection, schema: str | None, *, allow_missing: bool = False
+) -> frozenset[str]:
     """Read completion history without silently recreating a missing table."""
     if not inspect(connection).has_table(TABLE_NAME, schema=schema):
         raise CommandError(

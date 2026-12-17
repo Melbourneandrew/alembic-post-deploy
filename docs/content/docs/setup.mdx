@@ -32,3 +32,15 @@ This starts with the Alembic template, wires in the online hooks and adds a comm
 ## Database connection
 
 Use one online database per invocation. For SQLite, use a file-backed database. Multiple commands need to share the same data and lock file. For other databases install the SQLAlchemy driver used by your application.
+
+## Locks and permissions
+
+The runner needs permission to read and write the completion table, and to create it during setup. It takes a lock before planning and releases it after the last step. A competing runner exits immediately. Keep the same database session for the whole command, including across commits. Transaction pooling can break session locks.
+
+- **PostgreSQL** uses session advisory locks.
+- **MySQL and MariaDB** use named locks on the server. Connect every runner to the same writable server.
+- **SQL Server** uses a session-owned application lock.
+- **Oracle** uses `DBMS_LOCK`. Ask your database administrator to grant the migration user execute permission on that package.
+- **SQLite** uses a sidecar lock file next to the database. Use a writable local directory and the same database path for every runner.
+
+These locks coordinate deferred commands only. Schedule ordinary Alembic upgrades and downgrades separately. Give the runner a connection without a transaction already in progress.

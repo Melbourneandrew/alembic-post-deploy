@@ -21,3 +21,7 @@ Omit the function when there is no deferred work. A function containing only `pa
 ## Independent commits
 
 DDL on some databases and operations inside `autocommit_block()` can commit before the completion record is written. A crash in between leaves a pending step whose effects may already exist. Inspect the database before retrying and make independently committed changes safe to repeat.
+
+## Async applications
+
+You can initialize an async environment with `uv run alembic-pd init_post_deploy -t async migrations`. The environment handles the async connection. Like `upgrade()`, the revision's `post_deploy()` must be a regular synchronous function that returns `None`.

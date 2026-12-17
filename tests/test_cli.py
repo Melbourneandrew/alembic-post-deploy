@@ -66,6 +66,8 @@ def test_baseline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     invoke("-x", "through=abc", "-x", "apply=true", "post_deploy_baseline")
     assert command.post_deploy(config) == ()
     alembic.stamp(config, "base")
+    with pytest.raises(CommandError, match="no longer applied"):
+        command.post_deploy_status(config)
     alembic.stamp(config, "abc")
     assert command.post_deploy_status(config) == ()
 
