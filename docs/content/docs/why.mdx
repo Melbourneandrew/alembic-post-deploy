@@ -3,6 +3,12 @@ title: Why Post-Deploy?
 description: During a rolling deploy, two versions of your app share one database.
 ---
 
+## GitLab’s Approach
+
+[GitLab’s Post Deployment Migrations guide](https://docs.gitlab.com/development/database/post_deployment_migrations/) inspired this extension. GitLab keeps deferred Rails migrations in `db/post_migrate`. Its deployment pipeline can skip those files during the initial upgrade and run them after rollout.
+
+In Alembic, both phases live in one revision. Put changes the new app needs in `upgrade()`. Put changes that must wait for old processes to exit in `post_deploy()`.
+
 ## What Can Break?
 
 Suppose you remove `users.nickname` from your app. If `upgrade()` drops the column before the rollout, an old worker can still query it. That query fails, even if the new code works perfectly.
@@ -15,8 +21,7 @@ Suppose you remove `users.nickname` from your app. If `upgrade()` drops the colu
 
 Your deployment pipeline decides when to run the command. Alembic tracks schema revisions, and the extension records which deferred steps finished.
 
-## Further Reading
+## Related GitHub Resources
 
 - [GitHub’s report on a column removal incident](https://github.blog/news-insights/company-news/github-availability-report-august-2025/)
 - [GitHub Actions deployment environments and protection rules](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)
-- [GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/), the inspiration for this extension

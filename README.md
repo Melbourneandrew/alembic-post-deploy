@@ -7,7 +7,7 @@ Run part of an Alembic migration after the new application is live.
 ## Install
 
 ```sh
-uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git
+uv add alembic-post-deploy
 ```
 
 For a new project, run `uv run alembic-pd init_post_deploy migrations` and set your database URL in `alembic.ini`.
