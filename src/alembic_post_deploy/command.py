@@ -1,41 +1,78 @@
 """Run deferred steps using a project's existing Alembic environment."""
 
 from pathlib import Path
+from threading import Lock
+from typing import Any
 
 from alembic import command as alembic
 from alembic.config import Config
+from alembic.operations import Operations
 from alembic.runtime.environment import EnvironmentContext
-from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from alembic.util import CommandError
 
 from .environment import deferred_command
+from .ledger import Source
 from .runtime import Action, run
 
+# Alembic installs module-wide context and op proxies, even for independent DBs.
+_environment_lock = Lock()
 
-def _execute(config: Config, action: Action, through: str | None) -> tuple[str, ...]:
+
+def _execute(
+    config: Config, action: Action, through: str | None, source: Source | None = None
+) -> tuple[str, ...]:
+    if deferred_command.get():
+        raise CommandError("Nested post-deploy commands are not supported")
     scripts = ScriptDirectory.from_config(config)
     result: tuple[str, ...] | None = None
+    env = EnvironmentContext(config, scripts, dont_mutate=True)
 
-    def invoke(heads: tuple[str, ...], context: MigrationContext) -> tuple[()]:
+    def dispatch(**kw: Any) -> None:
         nonlocal result
         if result is not None:
             raise CommandError("Only single-database Alembic environments are supported.")
-        if not context.opts.get("post_deploy_enabled"):
+        ctx = env.get_context()
+        if "post_deploy_hooks" not in ctx.opts:
             raise CommandError("Pass **configure() to the online context.configure() in env.py.")
-        result = run(context, scripts, action, through)
-        # No schema migration steps, so Alembic leaves its version table unchanged.
-        return ()
+        # Alembic removes the op proxy on normal context exit only.
+        failure: BaseException | None = None
+        with Operations.context(ctx):
+            try:
+                result = run(ctx, scripts, action, through, source)
+            except BaseException as exc:
+                failure = exc
+        if failure is not None:
+            raise failure
 
+    # Only this command instance dispatches deferred work. Alembic's schema
+    # runner would read heads and autobegin before we can check ownership.
+    env.run_migrations = dispatch
+    if not _environment_lock.acquire(blocking=False):
+        raise CommandError("Another Alembic post-deploy environment is active in this process")
     token = deferred_command.set(True)
     try:
-        with EnvironmentContext(config, scripts, fn=invoke, dont_mutate=True):
+        with env:
             scripts.run_env()
     finally:
         deferred_command.reset(token)
+        _environment_lock.release()
     if result is None:
         raise CommandError("The project env.py did not call context.run_migrations().")
     return result
+
+
+def post_deploy_import(
+    config: Config,
+    source_table: str,
+    *,
+    revision_column: str = "revision_id",
+    source_schema: str | None = None,
+    apply: bool = False,
+) -> tuple[str, ...]:
+    """Preview or import exact completed IDs from another table, leaving it untouched."""
+    source = Source(source_table, revision_column, source_schema)
+    return _execute(config, Action.IMPORT if apply else Action.PREVIEW_IMPORT, None, source)
 
 
 def init_ledger(config: Config) -> None:
