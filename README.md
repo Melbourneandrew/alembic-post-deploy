@@ -5,13 +5,13 @@
 
 Run part of an Alembic migration after your deployment finishes. Inspired by [GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/).
 
-[Why Post-Deploy?](https://melbourneandrew.github.io/alembic-post-deploy/why/) · [Documentation](https://melbourneandrew.github.io/alembic-post-deploy/)
-
 ## Install
 
 ```sh
 uv add alembic-post-deploy
 ```
+
+The package installs `alembic-pd`, which runs Alembic’s built-in commands and adds post-deploy commands.
 
 For a new project, run `uv run alembic-pd init_post_deploy migrations` and set your database URL in `alembic.ini`.
 
@@ -20,8 +20,13 @@ Already using Alembic? Replace the online `context.configure` call in `env.py` w
 ```python
 from alembic_post_deploy import configure_context
 
-configure_context(connection=connection, target_metadata=target_metadata)
+configure_context(
+    connection=connection,
+    target_metadata=target_metadata,
+)
 ```
+
+See the [setup documentation](https://melbourneandrew.github.io/alembic-post-deploy/setup/) for database permissions and connection settings.
 
 Already track completed work? [Import those revisions](https://melbourneandrew.github.io/alembic-post-deploy/setup/#bring-over-completed-steps) before your first run.
 
