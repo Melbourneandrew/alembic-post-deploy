@@ -21,7 +21,7 @@ A successful run has three parts.
 
 ## Coverage and synchronization
 
-Last checked against implementation commit `90cc0f6d5ee7d3f51fcc142fda2ecbf864fe7fc3`. Compare with `git diff 90cc0f6 -- src/alembic_post_deploy tests verification`, including local changes. Inspect new untracked files too.
+Last checked against implementation commit `9b1bc26d90bfeb374168b03facaf192c622898ab`. Compare with `git diff 9b1bc26 -- src/alembic_post_deploy tests verification`, including local changes. Inspect new untracked files too.
 
 | Rule | Production code in src/alembic_post_deploy | Expected fault and harm |
 | --- | --- | --- |
