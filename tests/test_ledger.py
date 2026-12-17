@@ -25,8 +25,8 @@ def test_schema_and_origin(db: Connection) -> None:
     db.execute(text("ATTACH DATABASE ':memory:' AS tenant"))
     ledger.initialize(db, None)
     ledger.initialize(db, "tenant")
-    ledger.record(db, "tenant", "a", baseline=True)
-    ledger.record(db, "tenant", "b", baseline=False)
+    ledger.record(db, "tenant", ("a",), origin=ledger.Origin.BASELINE)
+    ledger.record(db, "tenant", ("b",), origin=ledger.Origin.EXECUTED)
     ledger.initialize(db, "tenant")
     assert not ledger.recorded(db, None)
     assert ledger.recorded(db, "tenant") == {"a", "b"}
@@ -37,16 +37,15 @@ def test_schema_and_origin(db: Connection) -> None:
         )
     ).all() == [("a", "baseline"), ("b", "executed")]
     with pytest.raises(IntegrityError):
-        ledger.record(db, "tenant", "a", baseline=False)
+        ledger.record(db, "tenant", ("a",), origin=ledger.Origin.EXECUTED)
 
 
 def test_callers_transaction_controls_completion_and_downgrade(db: Connection) -> None:
     ledger.initialize(db, None)
-    ledger.record(db, None, "a", baseline=False)
-    ledger.record(db, None, "b", baseline=False)
+    ledger.record(db, None, ("a", "b"), origin=ledger.Origin.EXECUTED)
     db.commit()
     ledger.invalidate(db, None, ("b", "c"))
     assert ledger.recorded(db, None) == {"a"}
-    ledger.record(db, None, "c", baseline=False)
+    ledger.record(db, None, ("c",), origin=ledger.Origin.EXECUTED)
     db.rollback()
     assert ledger.recorded(db, None) == {"a", "b"}

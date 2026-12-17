@@ -72,7 +72,7 @@ def post_deploy_import(
 ) -> tuple[str, ...]:
     """Preview or import exact completed IDs from another table, leaving it untouched."""
     source = Source(source_table, revision_column, source_schema)
-    return _execute(config, Action.IMPORT if apply else Action.PREVIEW_IMPORT, None, source)
+    return _execute(config, Action.IMPORT if apply else Action.STATUS, None, source)
 
 
 def init_ledger(config: Config) -> None:
@@ -94,7 +94,7 @@ def post_deploy_baseline(config: Config, through: str, *, apply: bool = False) -
     """Preview or acknowledge historical steps through an applied revision."""
     if not through:
         raise CommandError("A baseline requires an explicit revision (-x through=REVISION).")
-    return _execute(config, Action.BASELINE if apply else Action.PREVIEW, through)
+    return _execute(config, Action.BASELINE if apply else Action.STATUS, through)
 
 
 def init_post_deploy(

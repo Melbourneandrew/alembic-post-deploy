@@ -12,7 +12,7 @@ from .planner import POST_DEPLOY
 TABLE_NAME: Final = POST_DEPLOY.table_name
 
 
-class _Origin(StrEnum):
+class Origin(StrEnum):
     IMPORTED = "imported"
     BASELINE = "baseline"
     EXECUTED = "executed"
@@ -45,7 +45,6 @@ def recorded(
     connection: Connection,
     schema: str | None,
     *,
-    allow_missing: bool = False,
     table_name: str = TABLE_NAME,
 ) -> frozenset[str]:
     """Read completion history without silently recreating a missing table."""
@@ -61,16 +60,17 @@ def recorded(
 def record(
     connection: Connection,
     schema: str | None,
-    revision: str,
+    revisions: tuple[str, ...],
     *,
-    baseline: bool,
+    origin: Origin,
     table_name: str = TABLE_NAME,
 ) -> None:
-    """Insert one record. Duplicate completion is an error."""
-    origin = _Origin.BASELINE if baseline else _Origin.EXECUTED
-    connection.execute(
-        _table(schema, table_name).insert().values(revision_id=revision, origin=origin.value)
-    )
+    """Record completions in the caller's transaction. Duplicates are errors."""
+    if revisions:
+        connection.execute(
+            _table(schema, table_name).insert(),
+            [{"revision_id": rev, "origin": origin.value} for rev in revisions],
+        )
 
 
 def invalidate(
@@ -107,13 +107,3 @@ def read_source(connection: Connection, source: Source) -> frozenset[str]:
             raise CommandError("Expected nonempty string revision IDs")
         ids.add(value)
     return frozenset(ids)
-
-
-def import_completed(
-    connection: Connection, schema: str | None, table_name: str, ids: tuple[str, ...]
-) -> None:
-    if ids:
-        connection.execute(
-            _table(schema, table_name).insert(),
-            [{"revision_id": rev, "origin": _Origin.IMPORTED.value} for rev in ids],
-        )
