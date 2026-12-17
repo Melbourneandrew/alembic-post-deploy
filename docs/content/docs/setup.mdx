@@ -5,21 +5,36 @@ description: Use your existing connection, metadata and Alembic configuration.
 
 ## Existing project
 
-Install the package with `uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git`. In your existing `env.py`, add the import and expand the options in the online configuration.
+Install with `uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git`. In the online section of `env.py`, replace `context.configure` with `configure_context`. Keep your existing Alembic arguments, transaction block and `context.run_migrations()` call.
 
 ```python
-from alembic_post_deploy import configure
+from alembic_post_deploy import configure_context
 
-context.configure(
+configure_context(
     connection=connection,
     target_metadata=target_metadata,
-    **configure(),
+    table_name="alembic_post_deploy",
 )
 ```
 
-Keep your existing transaction block and call to `context.run_migrations()`. If you already pass `include_name`, `on_version_apply` or `transaction_per_migration`, move these arguments inside `configure()` to avoid duplicate keywords.
+The wrapper composes your existing name filter and revision callbacks. Generated environments use the equivalent `context.configure(..., **configure())` form. Use one form per environment.
 
 If the database already has revisions, run `uv run alembic-pd init_ledger` once on adoption. It creates empty completion history. Review historical steps before running them. If the tracking table was lost, restore it from a backup instead.
+
+## Bring over completed steps
+
+Stop the old runner first. Set `table_name` to a fresh destination in the Alembic version table’s schema. Keep the old table in place until you have verified the import. The example assumes every row in `old_history` represents completed work.
+
+```bash
+uv run alembic-pd init_ledger
+uv run alembic-pd post_deploy_import old_history
+uv run alembic-pd -x apply=true post_deploy_import old_history
+uv run alembic-pd post_deploy_status
+```
+
+Preview lists only new entries. The command reads `revision_id` by default. Use `-x revision_column=rev` for a different column or `-x source_schema=archive` for another schema. The import rejects unknown or unapplied steps before writing. It records exact IDs together and leaves gaps pending. It never edits the source.
+
+If the old table includes failed or running attempts, provide a view filtered to completed rows. Never point the destination at an incompatible source table.
 
 ## New project
 

@@ -11,6 +11,7 @@ Run `uv run alembic-pd --help` to see Alembic's commands alongside the additiona
 - `init_ledger` creates empty completion history for an existing environment.
 - `post_deploy_status` lists outstanding revision IDs.
 - `post_deploy` executes outstanding steps.
+- `post_deploy_import SOURCE_TABLE` previews a [selective import](/setup/#bring-over-completed-steps). Supply `-x apply=true` to write it.
 - `post_deploy_baseline` previews historical steps to acknowledge. Requires an explicit target. Supply `-x apply=true` to record them.
 
 Put `-x through=REVISION` before the command to limit the plan to an applied revision and its dependencies.
@@ -31,3 +32,29 @@ Replace `abc` with an applied revision ID. Both commands return tuples of revisi
 ## Completion history
 
 Alembic records the schema's current heads in its version table. The extension tracks completed steps separately in `alembic_post_deploy`. The environment hooks exclude this table from autogeneration.
+
+## Observe execution
+
+Pass synchronous callbacks to `configure_context()` or `configure()` in your online environment. Each callback receives one immutable `StepEvent`.
+
+```python
+import logging
+from alembic_post_deploy import StepEvent, configure_context
+
+log = logging.getLogger(__name__)
+
+def finished(event: StepEvent) -> None:
+    log.info("Completed %s in %.3fs", event.revision, event.elapsed_seconds)
+
+configure_context(
+    connection=connection,
+    target_metadata=target_metadata,
+    on_step_complete=finished,
+)
+```
+
+- `on_step_start` runs before the function. Its elapsed time is zero.
+- `on_step_complete` runs after the transaction commits. Elapsed time includes the commit.
+- `on_step_error` receives the original exception in `event.error`. Check status before retrying if the connection failed during commit.
+
+Observers are for telemetry. The runner logs observer exceptions and preserves the migration outcome. Do not use the migration connection from an observer. A crash can prevent notification even after a successful commit. Status, baseline and import commands never emit step events.

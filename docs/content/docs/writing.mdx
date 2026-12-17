@@ -18,6 +18,10 @@ def post_deploy() -> None:
 
 Omit the function when there is no deferred work. A function containing only `pass` still counts as a step.
 
+## Transaction ownership
+
+Let the runner commit each step. Do not call `commit()` or `rollback()` on `op.get_bind()`, replace the connection or leave a savepoint open. A manually committed change may already be durable even if the runner rejects the step. Avoid engine-wide `AUTOCOMMIT`. Use Alembic’s `autocommit_block()` only around operations that require it.
+
 ## Independent commits
 
 DDL on some databases and operations inside `autocommit_block()` can commit before the completion record is written. A crash in between leaves a pending step whose effects may already exist. Inspect the database before retrying and make independently committed changes safe to repeat.

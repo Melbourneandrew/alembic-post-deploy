@@ -14,13 +14,15 @@ uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git
 
 For a new project, run `uv run alembic-pd init_post_deploy migrations` and set your database URL in `alembic.ini`.
 
-Already using Alembic? Add the hook to the online section of `env.py` and run `uv run alembic-pd init_ledger` once on each existing database.
+Already using Alembic? Replace the online `context.configure` call in `env.py` with `configure_context`, keep your existing arguments and run `uv run alembic-pd init_ledger` once on each existing database.
 
 ```python
-from alembic_post_deploy import configure
+from alembic_post_deploy import configure_context
 
-context.configure(connection=connection, target_metadata=target_metadata, **configure())
+configure_context(connection=connection, target_metadata=target_metadata)
 ```
+
+Already track completed work? [Import those revisions](https://melbourneandrew.github.io/alembic-post-deploy/setup/#bring-over-completed-steps) before your first run.
 
 ## Write one revision
 

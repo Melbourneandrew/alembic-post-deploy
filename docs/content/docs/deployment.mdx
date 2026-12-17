@@ -29,3 +29,9 @@ uv run alembic-pd -x through=abc post_deploy
 ```
 
 This includes the target and its ancestors. It excludes work from unrelated branches or later revisions. The target must already be applied.
+
+## Ordering across branches
+
+Alembic supplies the order, including merge parents and `depends_on`. Two independent revisions can change places across processes. If step B requires A, declare the dependency in your revision graph. A failure stops the run, so the set of independent steps already finished can differ too.
+
+Use a dedicated process for each Alembic command. Alembic’s operation and environment proxies are shared across threads. The extension rejects concurrent deferred commands in one process.

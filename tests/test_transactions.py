@@ -112,7 +112,8 @@ def test_manually_ending_transaction_must_not_claim_success(
 ) -> None:
     config, conn = session
     install(config, f"op.get_bind().{end}")
-    with pytest.raises(CommandError):
+    # A later idle check is too late. The completion observer may already have fired.
+    with pytest.raises(CommandError, match="ended or replaced the managed transaction"):
         command.post_deploy(config)
     conn.rollback()
     assert command.post_deploy_status(config) == ("custom",)
