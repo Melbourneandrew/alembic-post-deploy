@@ -21,60 +21,55 @@ jobs:
             port: 5432
             health: pg_isready -h 127.0.0.1 -U postgres
             driver: psycopg[binary]
-            url: postgresql+psycopg://postgres:ApdTest_42@127.0.0.1:5432/postgres
+            url: postgresql+psycopg://postgres:$DB_PASSWORD@127.0.0.1:5432/postgres
           - image: mysql:8.4
             port: 3306
             health: mysqladmin ping -h 127.0.0.1
             driver: pymysql[rsa]
-            url: mysql+pymysql://root:ApdTest_42@127.0.0.1:3306/apd
+            url: mysql+pymysql://root:$DB_PASSWORD@127.0.0.1:3306/apd
           - image: mariadb:11
             port: 3306
             health: healthcheck.sh --connect --innodb_initialized
             driver: pymysql[rsa]
-            url: mariadb+pymysql://root:ApdTest_42@127.0.0.1:3306/apd
+            url: mariadb+pymysql://root:$DB_PASSWORD@127.0.0.1:3306/apd
           - image: mcr.microsoft.com/mssql/server:2022-latest
             port: 1433
-            health: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P ApdTest_42 -Q 'SELECT 1'
+            health: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -Q 'SELECT 1'
             driver: pymssql
-            url: mssql+pymssql://sa:ApdTest_42@127.0.0.1:1433/apd
+            url: mssql+pymssql://sa:$DB_PASSWORD@127.0.0.1:1433/apd
           - image: gvenzl/oracle-free:23-slim-faststart
             port: 1521
             health: healthcheck.sh
             driver: oracledb
-            url: oracle+oracledb://apd:ApdTest_42@127.0.0.1:1521/?service_name=FREEPDB1
-    services:
-      db:
-        image: ${{ matrix.image }}
-        ports:
-          - 127.0.0.1:${{ matrix.port }}:${{ matrix.port }}
-        # Local-only credentials for one disposable service per hosted runner.
-        env:
-          POSTGRES_PASSWORD: ApdTest_42
-          MYSQL_DATABASE: apd
-          MYSQL_ROOT_PASSWORD: ApdTest_42
-          ACCEPT_EULA: Y
-          MSSQL_SA_PASSWORD: ApdTest_42
-          ORACLE_PASSWORD: ApdTest_42
-          APP_USER: apd
-          APP_USER_PASSWORD: ApdTest_42
-        options: >-
-          --health-cmd "${{ matrix.health }}"
-          --health-interval 5s --health-timeout 5s --health-retries 40
+            url: oracle+oracledb://apd:$DB_PASSWORD@127.0.0.1:1521/?service_name=FREEPDB1
+    env:
+      COMPOSE_FILE: .github/compose.yml
+      DB_IMAGE: ${{ matrix.image }}
+      DB_PORT: ${{ matrix.port }}
+      DB_HEALTH: ${{ matrix.health }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv sync --locked
+      - name: Generate a password for this disposable database
+        run: |
+          # Satisfy SQL Server complexity rules within Oracle's 30-byte limit.
+          password="Aa1$(openssl rand -hex 13)"
+          echo "::add-mask::$password"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Start database
+        run: docker compose up --wait --wait-timeout 240
       - name: Create SQL Server test database
         if: matrix.driver == 'pymssql'
         run: |
-          docker exec ${{ job.services.db.id }} /opt/mssql-tools18/bin/sqlcmd \
-            -C -S localhost -U sa -P ApdTest_42 -b -Q "CREATE DATABASE apd"
+          docker compose exec -T db /opt/mssql-tools18/bin/sqlcmd \
+            -C -S localhost -U sa -b -Q "CREATE DATABASE apd"
       - name: Prepare the isolated Oracle schema for session locks and isolation checks
         if: matrix.driver == 'oracledb'
         run: |
-          docker exec -i ${{ job.services.db.id }} sqlplus -s / as sysdba <<'SQL'
+          docker compose exec -T db sqlplus -s / as sysdba <<'SQL'
           WHENEVER SQLERROR EXIT FAILURE
           ALTER SESSION SET CONTAINER = FREEPDB1;
           GRANT EXECUTE ON SYS.DBMS_LOCK TO apd;
@@ -84,5 +79,10 @@ jobs:
           SQL
       - name: Test contention, session loss, separate ledgers, autocommit recovery and downgrade
         env:
-          APD_TEST_URL: ${{ matrix.url }}
-        run: uv run --locked --with '${{ matrix.driver }}' python -m pytest -v --tb=short tests/test_databases.py
+          URL_TEMPLATE: ${{ matrix.url }}
+        run: |
+          export APD_TEST_URL="$(envsubst '$DB_PASSWORD' <<< "$URL_TEMPLATE")"
+          uv run --locked --with '${{ matrix.driver }}' python -m pytest -v --tb=short tests/test_databases.py
+      - name: Remove database and volumes
+        if: always() && env.DB_PASSWORD != ''
+        run: docker compose down --volumes
