@@ -71,13 +71,15 @@ jobs:
         run: |
           docker exec ${{ job.services.db.id }} /opt/mssql-tools18/bin/sqlcmd \
             -C -S localhost -U sa -P ApdTest_42 -b -Q "CREATE DATABASE apd"
-      - name: Grant session lock permission in the Oracle test schema
+      - name: Prepare the isolated Oracle schema for session locks and isolation checks
         if: matrix.driver == 'oracledb'
         run: |
           docker exec -i ${{ job.services.db.id }} sqlplus -s / as sysdba <<'SQL'
           WHENEVER SQLERROR EXIT FAILURE
           ALTER SESSION SET CONTAINER = FREEPDB1;
           GRANT EXECUTE ON SYS.DBMS_LOCK TO apd;
+          -- Alembic autocommit_block reads the current SQLAlchemy isolation level.
+          GRANT SELECT ON SYS.V_$TRANSACTION TO apd;
           EXIT
           SQL
       - name: Test contention, session loss, separate ledgers, autocommit recovery and downgrade

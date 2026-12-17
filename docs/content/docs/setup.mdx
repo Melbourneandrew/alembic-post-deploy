@@ -55,7 +55,7 @@ The runner needs permission to read and write the completion table, and to creat
 - **PostgreSQL** uses session advisory locks.
 - **MySQL and MariaDB** use named locks on the server. Connect every runner to the same writable server.
 - **SQL Server** uses a session-owned application lock.
-- **Oracle** uses `DBMS_LOCK`. Ask your database administrator to grant the migration user execute permission on that package.
+- **Oracle** uses `DBMS_LOCK`. Ask your database administrator to grant the migration user execute permission on that package. For Alembic’s `autocommit_block()`, the Oracle driver may also need access to `V$TRANSACTION` to read the current isolation level. Test this with your migration role before scheduling an independently committed step.
 - **SQLite** uses a sidecar lock file next to the database. Use a writable local directory and the same database path for every runner.
 
 These locks coordinate deferred commands only. Schedule ordinary Alembic upgrades and downgrades separately. Give the runner a connection without a transaction already in progress.
