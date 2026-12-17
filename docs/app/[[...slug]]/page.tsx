@@ -2,21 +2,40 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowRight,
-  GitCommitHorizontal,
-  Layers2,
-  CheckCheck,
+  ArrowLeft,
+  BookOpen,
+  Settings2,
+  FileCode2,
+  Rocket,
+  History,
+  TerminalSquare,
+  Menu,
+  ChevronDown,
 } from "lucide-react";
 import { source } from "../source";
+import { CodeBlock } from "../code-block";
+import { Outline } from "../outline";
 
 type Props = { params: Promise<{ slug?: string[] }> };
 const sections = [
-  "",
-  "setup",
-  "writing",
-  "deployment",
-  "recovery",
-  "reference",
-];
+  {
+    title: "Getting started",
+    pages: [
+      ["", BookOpen],
+      ["setup", Settings2],
+    ],
+  },
+  {
+    title: "Guides",
+    pages: [
+      ["writing", FileCode2],
+      ["deployment", Rocket],
+      ["recovery", History],
+    ],
+  },
+  { title: "Reference", pages: [["reference", TerminalSquare]] },
+] as const;
+
 export function generateStaticParams() {
   return source.generateParams();
 }
@@ -27,62 +46,56 @@ export async function generateMetadata({ params }: Props) {
     description: page?.data.description,
   };
 }
-function Flow() {
-  return (
-    <ol className="flow">
-      <li>
-        <GitCommitHorizontal />
-        Before rollout<code>upgrade()</code>
-      </li>
-      <li>
-        <Layers2 />
-        Rollout<code>Deploy app</code>
-      </li>
-      <li>
-        <CheckCheck />
-        After rollout<code>post_deploy()</code>
-      </li>
-    </ol>
-  );
-}
+
 export default async function Page({ params }: Props) {
   const page = source.getPage((await params).slug);
   if (!page) notFound();
-  const pages = sections.map((section) =>
-    source.getPage(section ? [section] : [])!,
-  );
-  const index = pages.findIndex((p) => p.url === page.url);
-  const next = pages[index + 1];
+  const groups = sections.map((group) => ({
+    title: group.title,
+    pages: group.pages.map(([slug, Icon]) => ({
+      page: source.getPage(slug ? [slug] : [])!,
+      Icon,
+    })),
+  }));
+  const pages = groups.flatMap((group) => group.pages);
+  const index = pages.findIndex((entry) => entry.page.url === page.url);
+  const previous = pages[index - 1]?.page;
+  const next = pages[index + 1]?.page;
   const { title, description, body: Body, toc } = page.data;
-  const chapters = pages.map((p, i) => (
-    <Link
-      href={p.url}
-      key={p.url}
-      aria-current={i === index ? "page" : undefined}
-    >
-      <span>0{i + 1}</span>
-      {p.data.title}
-    </Link>
+  const links = groups.map((group) => (
+    <div className="group" key={group.title}>
+      <strong>{group.title}</strong>
+      {group.pages.map(({ page: p, Icon }) => (
+        <Link
+          key={p.url}
+          href={p.url}
+          aria-current={p.url === page.url ? "page" : undefined}
+        >
+          <Icon size={17} />
+          {p.data.title}
+        </Link>
+      ))}
+    </div>
   ));
   return (
     <main>
-      <nav aria-label="Chapters">
-        <small>Field manual</small>
-        <div>{chapters}</div>
+      <nav aria-label="Docs">
+        <div>{links}</div>
         <details>
-          <summary>Chapters · {title}</summary>
-          {chapters}
+          <summary>
+            <Menu size={17} />
+            {title}
+            <ChevronDown size={16} />
+          </summary>
+          {links}
         </details>
       </nav>
-      <article>
-        <small>
-          Chapter 0{index + 1} / {String(pages.length).padStart(2, "0")}
-        </small>
-        <h1>{index === 0 ? "Post-deploy migrations" : title}</h1>
+      <article id="content">
+        <h1>{title}</h1>
         <p className="lead">{description}</p>
-        {index === 0 && <Flow />}
         <Body
           components={{
+            pre: CodeBlock,
             a: ({ href, children }) =>
               href?.startsWith("/") ? (
                 <Link href={href}>{children}</Link>
@@ -91,23 +104,22 @@ export default async function Page({ params }: Props) {
               ),
           }}
         />
-        {next && (
-          <footer>
-            <Link href={next.url}>
-              Next · {next.data.title}
-              <ArrowRight size={18} />
+        <footer>
+          {previous && (
+            <Link href={previous.url}>
+              <ArrowLeft size={16} />
+              {previous.data.title}
             </Link>
-          </footer>
-        )}
+          )}
+          {next && (
+            <Link rel="next" href={next.url}>
+              {next.data.title}
+              <ArrowRight size={16} />
+            </Link>
+          )}
+        </footer>
       </article>
-      <aside>
-        <small>On this page</small>
-        {toc.map((t) => (
-          <a key={t.url} href={t.url}>
-            {t.title}
-          </a>
-        ))}
-      </aside>
+      <Outline items={toc} />
     </main>
   );
 }
