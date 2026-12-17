@@ -1,0 +1,30 @@
+---
+title: Recovery
+description: Find the first unfinished revision and decide whether it is safe to repeat.
+---
+
+## Interrupted work
+
+The runner stops at the first failure. Check `post_deploy_status`, inspect the failed operation and repair partial changes before running `post_deploy` again. Previously completed steps remain recorded.
+
+## Downgrades
+
+Write `downgrade()` to handle both possible states. The deferred function may have run, or it may still be pending. With the hooks installed, downgrading removes that revision's completion record. A subsequent upgrade makes the step eligible again.
+
+## Stamps
+
+Alembic's `stamp` command does not execute migration functions. It leaves completion history unchanged. Reconcile discrepancies before running deferred work again.
+
+## Historical work
+
+Only baseline work you have independently verified as complete. Preview the revisions through an applied target first.
+
+```bash
+uv run alembic-pd -x through=abc post_deploy_baseline
+```
+
+After verifying every listed revision, acknowledge those steps without running them.
+
+```bash
+uv run alembic-pd -x through=abc -x apply=true post_deploy_baseline
+```

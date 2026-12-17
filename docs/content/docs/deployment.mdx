@@ -1,0 +1,31 @@
+---
+title: Deployment
+description: Give the rollout and the migration runner separate checkpoints.
+---
+
+## Before deployment
+
+```bash
+uv run alembic upgrade heads
+```
+
+Check that the upgrade succeeded. Roll out the application and wait until old processes that depend on the previous schema have drained.
+
+## After deployment
+
+```bash
+uv run alembic-pd post_deploy_status
+uv run alembic-pd post_deploy
+```
+
+Each invocation reads the database's applied revisions. It follows dependencies across branches, skips completed steps and runs parents before children. Serialize upgrades and downgrades with these commands.
+
+## Overlapping releases
+
+If a later release might upgrade the database before this rollout finishes, supply the revision shipped with this release. Replace `abc` with its actual ID.
+
+```bash
+uv run alembic-pd -x through=abc post_deploy
+```
+
+This includes the target and its ancestors. It excludes work from unrelated branches or later revisions. The target must already be applied.

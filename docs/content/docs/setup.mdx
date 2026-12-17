@@ -1,0 +1,34 @@
+---
+title: Project setup
+description: Use your existing connection, metadata and Alembic configuration.
+---
+
+## Existing project
+
+Install the package with `uv add git+https://github.com/Melbourneandrew/alembic-post-deploy.git`. In your existing `env.py`, add the import and expand the options in the online configuration.
+
+```python
+from alembic_post_deploy import configure
+
+context.configure(
+    connection=connection,
+    target_metadata=target_metadata,
+    **configure(),
+)
+```
+
+Keep your existing transaction block and call to `context.run_migrations()`. If you already pass `include_name`, `on_version_apply` or `transaction_per_migration`, move these arguments inside `configure()` to avoid duplicate keywords.
+
+If the database already has revisions, run `uv run alembic-pd init_ledger` once on adoption. It creates empty completion history. Review historical steps before running them. If the tracking table was lost, restore it from a backup instead.
+
+## New project
+
+```bash
+uv run alembic-pd init_post_deploy migrations
+```
+
+This starts with the Alembic template, wires in the online hooks and adds a commented `post_deploy()` function to `script.py.mako`. Configure the database URL as you would for Alembic.
+
+## Database connection
+
+Use one online database per invocation. For SQLite, use a file-backed database. Multiple commands need to share the same data and lock file. For other databases install the SQLAlchemy driver used by your application.

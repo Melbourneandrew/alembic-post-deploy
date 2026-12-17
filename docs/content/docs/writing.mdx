@@ -1,0 +1,23 @@
+---
+title: Writing revisions
+description: Put work in the earliest phase that needs its result.
+---
+
+## Before rollout
+
+Use `upgrade()` for schema changes the new application requires. During a rolling deployment, old processes must also be able to run against that schema.
+
+## After rollout
+
+Add an ordinary zero-argument function to the revision. It uses Alembic operations in the same way as `upgrade()`.
+
+```python
+def post_deploy() -> None:
+    op.create_index("ix_notes_title", "notes", ["title"])
+```
+
+Omit the function when there is no deferred work. A function containing only `pass` still counts as a step.
+
+## Independent commits
+
+DDL on some databases and operations inside `autocommit_block()` can commit before the completion record is written. A crash in between leaves a pending step whose effects may already exist. Inspect the database before retrying and make independently committed changes safe to repeat.

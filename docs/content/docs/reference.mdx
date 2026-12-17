@@ -1,0 +1,33 @@
+---
+title: Command reference
+description: Use the extended Alembic CLI or call the same commands from Python.
+---
+
+## Terminal
+
+Run `uv run alembic-pd --help` to see Alembic's commands alongside the additional commands.
+
+- `init_post_deploy migrations` creates an environment.
+- `init_ledger` creates empty completion history for an existing environment.
+- `post_deploy_status` lists outstanding revision IDs.
+- `post_deploy` executes outstanding steps.
+- `post_deploy_baseline` previews historical steps to acknowledge. Requires an explicit target. Supply `-x apply=true` to record them.
+
+Put `-x through=REVISION` before the command to limit the plan to an applied revision and its dependencies.
+
+## Python
+
+```python
+from alembic.config import Config
+from alembic_post_deploy import command
+
+config = Config("alembic.ini")
+pending = command.post_deploy_status(config)
+executed = command.post_deploy(config, through="abc")
+```
+
+Replace `abc` with an applied revision ID. Both commands return tuples of revision IDs. Omit `through` to include all applied branches.
+
+## Completion history
+
+Alembic records the schema's current heads in its version table. The extension tracks completed steps separately in `alembic_post_deploy`. The environment hooks exclude this table from autogeneration.
