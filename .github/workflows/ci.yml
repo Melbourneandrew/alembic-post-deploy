@@ -1,0 +1,42 @@
+name: Python
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      - run: uv run --locked pytest --cov=alembic_post_deploy --cov-branch
+      - if: matrix.python == '3.11'
+        run: uv run --with alembic==1.18.0 --with 'sqlalchemy[asyncio]==2.0.0' pytest
+      - if: matrix.python == '3.14'
+        run: uv lock --upgrade && uv run pytest
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v10
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pyright
+      - run: uv run pyright --verifytypes alembic_post_deploy --ignoreexternal
+      - run: uv build
+      - name: Verify both distributions outside the checkout
+        run: |
+          for archive in "$PWD"/dist/*; do
+            (cd "$RUNNER_TEMP"
+             uv run --no-project --isolated --with "$archive" alembic-pd post_deploy --help
+             uv run --no-project --isolated --with "$archive" python -c "from importlib.resources import files; assert (files('alembic_post_deploy') / 'py.typed').is_file()")
+          done
+          ! tar tf dist/*.tar.gz | grep /docs/
+          ! unzip -Z1 dist/*.whl | grep docs/

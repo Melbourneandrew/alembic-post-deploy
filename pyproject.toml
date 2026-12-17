@@ -20,7 +20,15 @@ Documentation = "https://melbourneandrew.github.io/alembic-post-deploy/"
 alembic-pd = "alembic_post_deploy.cli:main"
 
 [dependency-groups]
-dev = ["ruff", "pyright", "pytest", "pytest-cov", "hypothesis", "aiosqlite"]
+dev = [
+    "ruff",
+    "pyright",
+    "pytest",
+    "pytest-cov",
+    "hypothesis",
+    "aiosqlite",
+    "sqlalchemy[asyncio]>=2.0",
+]
 
 [tool.pyright]
 typeCheckingMode = "strict"
