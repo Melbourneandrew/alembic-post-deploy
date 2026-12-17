@@ -1,6 +1,6 @@
 ---
 title: Project Setup
-description: Use your existing connection, metadata and Alembic configuration.
+description: Add one option to your existing Alembic environment or generate a new one.
 ---
 
 ## Existing Project
@@ -18,7 +18,7 @@ context.configure(
 )
 ```
 
-For an already upgraded database, run `uv run alembic-pd init_ledger` once. This creates empty history. Review pending steps before running them. Restore lost history from backup.
+If the database already has applied revisions, run `uv run alembic-pd init_ledger` once. This creates an empty tracking table. [Import any completed steps](#bring-over-completed-steps) before your first run. If you lost a tracking table, restore it from backup.
 
 ## Custom Alembic Options
 
@@ -51,11 +51,16 @@ Stop the old runner. Use a new destination table and a source table or view cont
 
 ```bash
 uv run alembic-pd post_deploy_import old_history
+```
+
+Check the listed revision IDs. If every step has finished, record them and check what remains.
+
+```bash
 uv run alembic-pd -x apply=true post_deploy_import old_history
 uv run alembic-pd post_deploy_status
 ```
 
-The source stays unchanged. Only applied, deferred IDs qualify. Override the default `revision_id` column with `-x revision_column=rev` or specify a schema with `-x source_schema=archive`.
+The source stays unchanged. Every ID must identify an applied revision with a `post_deploy()` function. Override the default `revision_id` column with `-x revision_column=rev` or specify a schema with `-x source_schema=archive`.
 
 ## Locks and Permissions
 

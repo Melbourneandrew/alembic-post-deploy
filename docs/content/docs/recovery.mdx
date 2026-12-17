@@ -1,11 +1,15 @@
 ---
 title: Recovery
-description: Find the first unfinished revision and decide whether it is safe to repeat.
+description: Check what the database committed before you retry a failed step.
 ---
 
 ## Interrupted Work
 
-The runner stops at the first failure. Check `post_deploy_status`, inspect the failed operation and repair partial changes before running `post_deploy` again. Previously completed steps remain recorded.
+The runner stops at the first failure. A pending step has no completion record, but some changes may have committed.
+
+1. Find the failed revision in the error log. Run `uv run alembic-pd post_deploy_status` to see what’s pending.
+2. Inspect the database. For an interrupted index build, check whether the index exists, is valid and matches the intended definition.
+3. Repair partial changes. Once the step is safe to repeat, rerun `uv run alembic-pd post_deploy` with the same release target. Completed steps are skipped.
 
 ## Downgrades
 

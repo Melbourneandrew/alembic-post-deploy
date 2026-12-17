@@ -34,7 +34,7 @@ Run `uv run alembic-pd init_ledger` once on each existing database. Already trac
 
 ## Write one revision
 
-For example, add a column before deploying, then build its index after rollout.
+Create a `notes` table before rollout. If the app can run without the title index, build it afterward. Keep the generated revision identifiers and use these functions in the same file.
 
 ```python
 import sqlalchemy as sa
@@ -42,30 +42,36 @@ from alembic import op
 
 
 def upgrade() -> None:
-    op.add_column("users", sa.Column("last_seen_at", sa.DateTime()))
+    op.create_table(
+        "notes",
+        sa.Column("id", sa.Integer, primary_key=True),
+        sa.Column("title", sa.String(160)),
+    )
 
 
 def post_deploy() -> None:
-    op.create_index("ix_users_last_seen_at", "users", ["last_seen_at"])
+    op.create_index("ix_notes_title", "notes", ["title"])
 
 
 def downgrade() -> None:
-    op.drop_column("users", "last_seen_at")
+    op.drop_table("notes")
 ```
 
-Choose the appropriate online index strategy for your database. Deferring an operation does not prevent it from taking locks.
+Dropping the table removes its index if it exists. This downgrade also deletes all notes, so use a disposable database for the example.
 
 ## Deploy
 
 ```sh
 uv run alembic upgrade heads
-# Roll out your application and wait for it to be ready.
+```
+
+Deploy the app and wait for old workers to exit. Check what’s pending, then run the post-deploy steps.
+
+```sh
 uv run alembic-pd post_deploy_status
 uv run alembic-pd post_deploy
 ```
 
-Alembic tracks applied revisions. A separate table tracks completed post-deploy functions. The runner walks applied revisions in dependency order and stops at the first failure. Fix the cause and run the same command again. Make work that commits independently safe to repeat.
+Alembic tracks schema revisions. A separate table records completed steps so reruns skip them. If a step fails, [check for partial changes](https://melbourneandrew.github.io/alembic-post-deploy/recovery/) before retrying.
 
-Serialize schema changes with post-deploy runs. If releases overlap, limit the run to the deployed revision with `uv run alembic-pd -x through=abc123 post_deploy`.
-
-Downgrading clears that revision’s completion record. Write `downgrade()` to handle both cases, whether the deferred step ran or is still pending.
+Run schema changes and post-deploy steps separately. If releases can overlap, [limit each run to its release](https://melbourneandrew.github.io/alembic-post-deploy/deployment/#overlapping-releases).

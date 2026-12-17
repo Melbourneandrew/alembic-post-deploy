@@ -20,7 +20,7 @@ def invoke(*args: str) -> None:
         main()
 
 
-def project(template: str = "generic") -> Config:
+def init_project(template: str = "generic") -> Config:
     invoke("init_post_deploy", "-t", template, "migrations")
     url = "sqlite+aiosqlite" if template.endswith("async") else "sqlite"
     ini = Path("alembic.ini")
@@ -29,6 +29,12 @@ def project(template: str = "generic") -> Config:
     invoke("revision", "--rev-id", "abc", "-m", "test")
     script = Path("migrations/versions/abc_test.py")
     assert "# def post_deploy()" in script.read_text()
+    return config
+
+
+def project(template: str = "generic") -> Config:
+    config = init_project(template)
+    script = Path("migrations/versions/abc_test.py")
     with script.open("a") as file:
         file.write("""
 def post_deploy() -> None:
@@ -37,6 +43,26 @@ def post_deploy() -> None:
 """)
     alembic.upgrade(config, "heads")
     return config
+
+
+def test_readme_revision(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text()
+    examples = (block.split("```")[0] for block in readme.split("```python\n")[1:])
+    example = next(block for block in examples if "def upgrade(" in block)
+    monkeypatch.chdir(tmp_path)
+    config = init_project()
+    script = Path("migrations/versions/abc_test.py")
+    script.write_text(script.read_text().split("def upgrade(")[0] + example)
+
+    # Rollback must work on either side of the deployment boundary.
+    alembic.upgrade(config, "heads")
+    alembic.downgrade(config, "base")
+    alembic.upgrade(config, "heads")
+    assert command.post_deploy(config) == ("abc",)
+    assert command.post_deploy(config) == ()
+    alembic.downgrade(config, "base")
+    alembic.upgrade(config, "heads")
+    assert command.post_deploy_status(config) == ("abc",)
 
 
 @pytest.mark.parametrize("template", ["generic", "async"])

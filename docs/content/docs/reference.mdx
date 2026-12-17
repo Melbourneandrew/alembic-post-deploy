@@ -14,7 +14,7 @@ Run `uv run alembic-pd --help` to see Alembic's commands alongside the additiona
 - `post_deploy_import SOURCE_TABLE` previews a [selective import](/setup/#bring-over-completed-steps). Supply `-x apply=true` to write it.
 - `post_deploy_baseline` previews historical steps to acknowledge. Requires an explicit target. Supply `-x apply=true` to record them.
 
-Put `-x through=REVISION` before the command to limit the plan to an applied revision and its dependencies.
+Use `-x through=REVISION` before `post_deploy`, `post_deploy_status` or `post_deploy_baseline` to select an applied revision and its dependencies. Imports use exact IDs and reject this option.
 
 ## Python
 
@@ -23,7 +23,7 @@ from alembic.config import Config
 from alembic_post_deploy import command
 
 config = Config("alembic.ini")
-pending = command.post_deploy_status(config)
+pending = command.post_deploy_status(config, through="abc")
 executed = command.post_deploy(config, through="abc")
 ```
 

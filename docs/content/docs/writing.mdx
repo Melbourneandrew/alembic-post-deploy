@@ -1,6 +1,6 @@
 ---
 title: Writing Revisions
-description: Put work in the earliest phase that needs its result.
+description: The schema must still work for old processes while the new version rolls out.
 ---
 
 ## Choosing a Phase
@@ -8,13 +8,15 @@ description: Put work in the earliest phase that needs its result.
 - `upgrade()` prepares the schema for new code while old processes still run.
 - `post_deploy()` handles changes that can wait. Omit it if there’s nothing to do. Even `pass` counts as a step.
 
+For example, add a nullable column before rollout. Wait until every writer supplies a value and existing rows are filled in before enforcing `NOT NULL`. If that takes another release, put the constraint in a later revision.
+
 ## Transaction Ownership
 
 Let the runner commit each step. Do not call `commit()` or `rollback()` on `op.get_bind()`, replace the connection or leave a savepoint open. A manually committed change may already be durable even if the runner rejects the step. Avoid engine-wide `AUTOCOMMIT`. Use Alembic’s `autocommit_block()` only around operations that require it.
 
-## Independent Commits
+## What Can Survive a Failure?
 
-DDL on some databases and operations inside `autocommit_block()` can commit before the completion record is written. A crash in between leaves a pending step whose effects may already exist. Inspect the database before retrying and make independently committed changes safe to repeat.
+Some databases commit schema changes immediately. Alembic’s `autocommit_block()` also commits work separately from the completion record. A crash in between leaves a pending step whose effects may already exist. For example, an index might already exist. [Inspect the database before retrying](/recovery/) and make these changes safe to repeat.
 
 ## Async Applications
 

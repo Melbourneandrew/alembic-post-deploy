@@ -9,18 +9,22 @@ description: Run part of an Alembic migration before you deploy and the rest onc
 uv add alembic-post-deploy
 ```
 
-Follow [Project Setup](/setup/) once to connect the extension to Alembic. Requires Python 3.11+.
+Use Python 3.11 or newer. [Connect your Alembic environment](/setup/) or [start a new project](/setup/#new-project).
 
 ## Add a Post-Deploy Step
 
-If `upgrade()` creates the `notes` table, add `post_deploy()` to the same revision to build an optional index after rollout.
+Suppose `upgrade()` creates a `notes` table. If the app can run without a title index, add this function to the same revision and build the index after rollout.
 
 ```python
 def post_deploy() -> None:
-    op.create_index("ix_notes_title", "notes", ["title"])
+    op.create_index(
+        "ix_notes_title", "notes", ["title"]
+    )
 ```
 
 ## Deploy
+
+Run the schema upgrade first. It creates the table and leaves the index pending.
 
 ```bash
 uv run alembic upgrade heads
@@ -32,4 +36,10 @@ Roll out the app. Once old workers have exited, run the post-deploy steps.
 uv run alembic-pd post_deploy
 ```
 
-The runner skips completed steps. Use `uv run alembic-pd post_deploy_status` to see what’s pending.
+Check for unfinished steps.
+
+```bash
+uv run alembic-pd post_deploy_status
+```
+
+If the index was the only pending step, you’ll see `Pending: none`. The runner skips completed steps on later runs.
