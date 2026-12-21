@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     environment: production
     runs-on:
       group: production-vpc
@@ -32,6 +32,15 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Reject a superseded build before touching production
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "The main branch has advanced. Deploy its latest build." >&2
+            exit 1
+          fi
       - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
           role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
@@ -44,11 +53,14 @@ jobs:
           digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
             --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
           [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ -n "$repo" && "$repo" != None ]]
           echo "IMAGE=$repo@$digest" >> "$GITHUB_ENV"
       - name: Upgrade the schema
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-        run: uv run --locked alembic upgrade heads
+        run: |
+          : "${DATABASE_URL:?Set the production DATABASE_URL secret}"
+          uv run --locked alembic upgrade heads
       - name: Deploy with AWS CDK
         if: env.DEPLOY_TOOL == 'cdk'
         working-directory: infra
@@ -72,5 +84,6 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
+          : "${DATABASE_URL:?Set the production DATABASE_URL secret}"
           uv run --locked alembic-pd post_deploy_status
           uv run --locked alembic-pd post_deploy

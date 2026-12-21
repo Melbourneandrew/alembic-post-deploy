@@ -6,9 +6,9 @@ set -euo pipefail
 k() { kubectl --namespace "$NAMESPACE" "$@"; }
 
 migrate() {
-  local phase=$1 job
+  local phase=$1 job condition deadline
   shift
-  # Generate a distinct Job per phase. Reuse the app's DB settings, not the CI runner's.
+  # Let the API server assign a fresh Job name on every run.
   job=$(k create job "orders-$phase" --image="$IMAGE" --dry-run=client -o json -- "$@" |
     jq --arg phase "$phase" '
       del(.metadata.name) |
@@ -20,10 +20,20 @@ migrate() {
       .spec.template.spec.containers[0].envFrom = [{secretRef:{name:"orders-db"}}]' |
     k create -f - -o name)
   echo "Started $job"
-  if ! k wait --for=condition=complete --timeout=11m "$job"; then
-    k describe "$job"
-    return 1
-  fi
+  # A wait for Complete alone times out even when the Job has already failed.
+  deadline=$((SECONDS + 660))
+  while (( SECONDS < deadline )); do
+    condition=$(k get "$job" -o json | jq -r '
+      .status.conditions[]? | select(.status == "True") |
+      select(.type == "Complete" or .type == "Failed") | .type')
+    case "$condition" in
+      Complete) return 0 ;;
+      Failed) break ;;
+    esac
+    sleep 5
+  done
+  echo "Migration failed or timed out. Inspect kubectl -n $NAMESPACE logs $job" >&2
+  return 1
 }
 
 migrate upgrade alembic upgrade heads
@@ -33,7 +43,8 @@ done
 for deployment in orders-web orders-worker; do
   k rollout status "deployment/$deployment" --timeout=8m
   k get "deployment/$deployment" -o json | jq -e --arg image "$IMAGE" '
-    .status.availableReplicas > 0 and
+    .spec.replicas > 0 and .status.observedGeneration == .metadata.generation and
+    .status.updatedReplicas == .spec.replicas and .status.availableReplicas == .spec.replicas and
     any(.spec.template.spec.containers[]; .name == "app" and .image == $image)' >/dev/null
 done
 migrate post-deploy alembic-pd post_deploy

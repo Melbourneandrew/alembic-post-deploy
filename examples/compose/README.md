@@ -1,14 +1,14 @@
 # Docker Compose on one Linux host
 
-Use this for a single web service behind a reverse proxy, with an external database. The web container is replaced in place, so expect a brief interruption.
+[deploy.sh](deploy.sh) runs [one-off migration containers](https://docs.docker.com/reference/cli/docker/compose/run/) on either side of a [web health check](https://docs.docker.com/reference/cli/docker/compose/up/). Replacing the single web container can briefly interrupt traffic.
 
-Copy [compose.yml](compose.yml) and [deploy.sh](deploy.sh) to a stable directory on the host. Provision `app.env` alongside them from your secret manager with restricted permissions. Supply `DATABASE_URL` for the app and Alembic. Use separate migration credentials if your roles differ. Keep this file out of Git.
-
-The image must support command overrides, run `python -m orders.web` on port 8000 and return success from `/ready` only when the app can serve traffic. Change these to match your service. Run as the same deployment user each time, with Docker Compose v2 and `flock` available.
+- Copy [compose.yml](compose.yml) and the script to a stable directory. Use Docker Compose v2 and the same Linux user with `flock` for every release.
+- Provision private `app.env` and `migration.env` files there. Both supply `DATABASE_URL` for the same external database. Give schema privileges only to the migration role.
+- The image must accept command overrides, serve `python -m orders.web` on port 8000 and return HTTP 200 from `/ready` only when ready. The host reverse proxy connects on loopback.
 
 ```bash
 export IMAGE="ghcr.io/acme/orders@sha256:${DIGEST_HEX:?}"
 ./deploy.sh
 ```
 
-The script runs [one-off migration containers](https://docs.docker.com/reference/cli/docker/compose/run/) and [waits for web health](https://docs.docker.com/reference/cli/docker/compose/up/) between phases. If you have workers, add them to the same update with their own health checks and wait for old jobs to drain. A failing health check stops post-deploy work. Check `docker compose ps` before deciding whether to roll back the app.
+If health checks fail, inspect `docker compose ps` and `docker compose logs web`. For apps with workers, add them to the same update and verify their readiness before post-deploy.

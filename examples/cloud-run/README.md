@@ -1,9 +1,9 @@
 # Cloud Run with migration Jobs
 
-Use this for a single HTTP service. Run [deploy.sh](deploy.sh) from a serialized release job with Bash, jq and an authenticated gcloud CLI. Set `PROJECT`, `REGION` and `IMAGE` (a full Artifact Registry URL including its digest). Keep the production project explicit.
+[deploy.sh](deploy.sh) runs an upgrade Job, deploys a single HTTP service without traffic, verifies the ready revision’s image, then [moves traffic](https://docs.cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration). The second Job runs only after the service reports 100% traffic on that revision.
 
-Provision the `orders` service and two [Cloud Run Jobs](https://docs.cloud.google.com/run/docs/execute/jobs) named `orders-upgrade` and `orders-post-deploy` first. Give the Jobs database connectivity, a migration identity, a suitable timeout and a Secret Manager reference for `DATABASE_URL`. Leave them unscheduled. The same single-container image needs the app, the revision files, `alembic` and `alembic-pd`.
+- Preconfigure the `orders` service with a startup probe and two unscheduled [Jobs](https://docs.cloud.google.com/run/docs/execute/jobs), `orders-upgrade` and `orders-post-deploy`. Give each Job database access, a migration identity, a task timeout and a Secret Manager reference for `DATABASE_URL`.
+- Use a single container for each service and Job. Include the app and revisions in the same image with `alembic` and `alembic-pd` on `PATH`. The script sets the Job commands and disables task retries.
+- Run from one serialized pipeline with Bash, jq and authenticated gcloud. Set `PROJECT`, `REGION` and `IMAGE` (full Artifact Registry URL pinned by digest). Prevent concurrent updates to the service and Jobs.
 
-The script [updates each Job](https://docs.cloud.google.com/sdk/gcloud/reference/run/jobs/update) to use the release image and waits for its execution. Between them, it deploys without traffic, [routes requests to the ready revision](https://docs.cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration) and checks the allocation. Use a startup probe that tests real readiness.
-
-A traffic switch only controls new requests. Earlier requests, tagged revision URLs and other consumers may still use the old schema. Keep these steps compatible or add a separate drain and rollback-window check. If the switch fails, check the active traffic split before retrying.
+In-flight requests and tagged URLs can still reach old code. If the pipeline stops during an execution, check the Job and traffic split before retrying.

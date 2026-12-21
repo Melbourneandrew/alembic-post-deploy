@@ -1,39 +1,32 @@
 # Deployment examples
 
-Suppose a release starts writing `invoices.paid_at`. The column has to exist before the first new worker starts. The reporting index can wait until the rollout finishes. Each example puts the deploy in between those two Alembic commands.
+Run `alembic upgrade heads`, deploy the app, verify the rollout, then run `alembic-pd post_deploy`. For example, add `invoices.paid_at` before the first worker writes to it and build the reporting index afterward.
 
-| Your release process | Start here | What the pipeline checks |
-| --- | --- | --- |
-| GitHub Actions + AWS CDK | [CDK stack](aws-ecs/README.md#aws-cdk) | The API and worker run the expected ECS task image after CloudFormation finishes. |
-| GitHub Actions + Terraform | [Saved plan](aws-ecs/README.md#terraform) | Both ECS services reached the image from the applied plan. |
-| GitHub Actions + Pulumi | [Stack update](aws-ecs/README.md#pulumi) | Both ECS services reached the image passed to the stack. |
-| GitLab CI + Kubernetes | [Jobs and Deployments](kubernetes/) | The upgrade Job completed and both Deployments rolled out. |
-| Cloud Run | [Jobs and traffic switch](cloud-run/) | The new revision receives all untagged service traffic. |
-| Docker Compose | [Single Linux host](compose/) | The replacement web container passes its readiness check. |
+| Release path | What must succeed before post-deploy |
+| --- | --- |
+| GitHub Actions + ECS using [CDK](aws-ecs/README.md#aws-cdk), [Terraform](aws-ecs/README.md#terraform) or [Pulumi](aws-ecs/README.md#pulumi) | Both services stabilize on task definitions with the expected image digest. |
+| [GitLab CI + Kubernetes](kubernetes/) | Both Deployments finish rolling out the release image. |
+| [Cloud Run](cloud-run/) | The ready revision receives 100% of untagged traffic. |
+| [Docker Compose](compose/) | The replacement web container passes its readiness check. |
 
-The three AWS examples share [one GitHub Actions workflow](aws-ecs/deploy.yml). Select a tool in the workflow and remove the other two deploy steps. Choose one release path per database. These are templates for an existing application. They do not provision accounts, networks or databases.
+## Assumptions
 
-## Before copying an example
+- These templates deploy an existing app. [Configure Alembic](https://melbourneandrew.github.io/alembic-post-deploy/setup/) first, including completion history for an existing database. Package the driver, CLI tools, configuration and revisions with the release.
+- Serialize the **whole release** per database, including recovery. The extension locks only its own commands. Use the same release throughout and reject stale builds.
+- Every pending step must be safe while old requests finish. Readiness alone cannot tell you when to drop a column. Wait until all readers have stopped and the rollback window has closed, even if that takes another release.
 
-- [Configure Alembic](https://melbourneandrew.github.io/alembic-post-deploy/setup/) in the app. Include the database driver, `alembic-post-deploy`, `alembic.ini` and revision files in the release. Make sure `env.py` reads the migration database URL. Run `init_ledger` once when adopting on an existing database and reconcile historical steps.
-- Build once. Use the same release for the upgrade, application and post-deploy command. The examples assume the release contains every revision you want to apply with `upgrade heads`.
-- Serialize the **whole release** per database, including any manual recovery. The extension’s database lock only coordinates its own commands. Prevent stale releases from running out of order.
-- Use these automatic post-deploy steps for work that can safely run while old requests finish. Index creation can still lock a table. Choose a database-specific online strategy where needed. For a column drop, wait until every consumer has stopped using it and the rollback window has closed. Put the drop in a later revision if necessary.
+## Recovery
 
-## When something fails
+If the upgrade fails, stop. If rollout fails, leave the compatible schema in place and check which version is serving traffic. A rollback can leave the old version healthy.
 
-If the upgrade fails, stop before deploying. If rollout fails, leave the compatible schema in place and check which version is serving traffic. A successful rollback can leave the old version healthy.
-
-If a post-deploy step fails, the app may already be live. Inspect [partial changes](https://melbourneandrew.github.io/alembic-post-deploy/recovery/) before retrying. From the same release environment, use the **applied Alembic revision ID** for this release, for example `abc123`.
+If post-deploy fails, inspect [partial changes](https://melbourneandrew.github.io/alembic-post-deploy/recovery/) before retrying. Use the same release environment and replace `abc123` with its applied Alembic revision ID.
 
 ```sh
 alembic-pd -x through=abc123 post_deploy_status
 ```
 
-Once the operation is safe to repeat, run just the outstanding steps for that revision and its ancestors.
+Once safe, retry only the pending steps for that revision and its ancestors. For multiple independent heads, review each target separately.
 
 ```sh
 alembic-pd -x through=abc123 post_deploy
 ```
-
-A single target excludes independent branches. For multiple heads, review each target. Never rerun an entire deployment just to retry a partially committed change.

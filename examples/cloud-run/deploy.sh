@@ -13,10 +13,11 @@ migrate() {
 }
 
 migrate orders-upgrade alembic upgrade,heads
-revision=$(run deploy orders --image="$IMAGE" --no-traffic \
-  --format=json | jq -er '
-      .status | select(.latestCreatedRevisionName == .latestReadyRevisionName)
-      | .latestReadyRevisionName // empty')
+run deploy orders --image="$IMAGE" --no-traffic
+revision=$(run services describe orders --format=json | jq -er --arg image "$IMAGE" '
+  select(.spec.template.spec.containers[0].image == $image) |
+  .status | select(.latestCreatedRevisionName == .latestReadyRevisionName) |
+  .latestReadyRevisionName // empty')
 test -n "$revision"
 run services update-traffic orders --to-revisions="$revision=100"
 run services describe orders --format=json | jq -e --arg rev "$revision" \

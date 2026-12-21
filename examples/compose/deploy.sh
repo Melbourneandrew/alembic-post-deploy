@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-: "${IMAGE:?Set IMAGE to the release image}"
+[[ "${IMAGE:-}" =~ @sha256:[a-f0-9]{64}$ ]] || { echo "Expected a pinned image" >&2; exit 1; }
 
 # All deployers on this host must use this same lock and Compose project.
 exec 9>"${HOME}/.orders-production.lock"

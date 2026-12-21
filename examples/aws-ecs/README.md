@@ -1,17 +1,17 @@
 # GitHub Actions and Amazon ECS
 
-Use this for a Python API and a queue worker that share a database and an image. A build job has already pushed the commit SHA as an immutable ECR tag. The [workflow](deploy.yml) resolves its digest, upgrades from the same checkout, deploys both services and checks [which image actually won](check-rollout.sh). An [ECS stability check](https://docs.aws.amazon.com/cli/latest/reference/ecs/wait/services-stable.html) can also succeed after an automatic rollback.
+The [workflow](deploy.yml) upgrades the database, deploys the API and worker, then [checks their task definitions](check-rollout.sh) before running post-deploy steps. [ECS can report a stable service](https://docs.aws.amazon.com/cli/latest/reference/ecs/wait/services-stable.html) after rolling back to the previous image.
 
-## Wire it into your repo
+## Setup
 
-1. Copy `deploy.yml` to `.github/workflows/` and retain `examples/aws-ecs/check-rollout.sh`. Use an isolated, ephemeral Linux runner in the `production-vpc` group with database access, Bash, uv, jq, AWS CLI v2 and your chosen deployment tool. Restrict this runner and the protected `production` environment to trusted releases from main.
-2. Configure GitHub OIDC for the deployment role. Restrict its trust to this repository’s production environment. Set `DEPLOY_ROLE_ARN` and `AWS_REGION` as environment variables in GitHub and `DATABASE_URL` as an environment secret. Your Alembic `env.py` must read it. Grant the role the required ECR, ECS and infrastructure permissions.
-3. Edit the cluster, repository and service names. Both services use the ECS rolling controller with a load balancer or container health checks, positive desired counts and a container named `app`. Grant the task execution role ECR pull access. Give workers a real readiness check. The AWS waiter times out after about ten minutes.
-4. Choose **one** tool below. Put the existing infrastructure app under `infra/` and scope its deployment to the application release. Require review before production changes. The workflow assumes the database, networking and registry already exist.
+1. Copy `deploy.yml` to `.github/workflows/` and retain `examples/aws-ecs/check-rollout.sh`. Scope the existing `infra/` project to the app release. Review changes before approving production.
+2. Use a trusted, ephemeral Linux runner in the `production-vpc` group with database access, Bash, GitHub CLI, jq, uv, AWS CLI v2 and your deployment tool. Restrict the runner and `production` environment to trusted main builds.
+3. Configure AWS OIDC trust for this repository’s production environment. Set GitHub variables `DEPLOY_ROLE_ARN` and `AWS_REGION`, and the environment secret `DATABASE_URL`. Give the role ECR read, ECS describe and required deployment permissions.
+4. Push an immutable commit SHA tag to ECR. Both ECS services must use that image by digest, a container named `app`, the ECS rolling controller, positive desired counts and health checks. Grant ECR pull access to their task execution roles.
 
 ## Deploy after a successful build
 
-Add this job to the workflow that builds and pushes the image on main. Replace `build` with the ID of your image job. The called workflow reads the production environment’s secrets. You can also dispatch it manually for an already published commit on main.
+Add this job to the workflow that builds and pushes the image on main. Replace `build` with the ID of your image job. The called workflow reads the production environment’s secrets. You can also dispatch it manually for the current main commit.
 
 ```yaml
 jobs:
@@ -25,7 +25,7 @@ jobs:
     uses: ./.github/workflows/deploy.yml
 ```
 
-GitHub [concurrency groups](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) serialize releases within one repository. They do not guarantee commit order. Reject superseded builds in your release process and coordinate separately if other repositories write to the same database.
+GitHub [concurrency groups](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) serialize runs within a repository. The workflow rejects builds behind main when they acquire the release slot. Coordinate other repositories separately.
 
 ## AWS CDK
 
