@@ -5,7 +5,7 @@ description: During a rolling deploy, two versions of your app share one databas
 
 Suppose you remove the `nickname` column from the `users` table. The new version of your app no longer uses it, but the previous version still queries it. Until the rollout finishes, those queries will fail.
 
-Some schema changes need to happen before rollout. Others have to wait until afterward. In the same Alembic revision, you can use `upgrade()` for schema changes required before you deploy the new version of your app and `post_deploy()` for changes that only the new version supports.
+Some schema changes need to happen before rollout. Others have to wait until afterward. With [alembic-post-deploy](https://pypi.org/project/alembic-post-deploy/), you can use `upgrade()` for schema changes required before you deploy the new version of your app and `post_deploy()` for changes that only the new version supports.
 
 This approach is used by [GitLab for its post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/). It keeps the database compatible with both versions during rollout and lets you ship code without waiting for slow operations like index builds.
 
