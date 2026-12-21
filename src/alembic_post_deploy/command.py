@@ -72,7 +72,11 @@ def post_deploy_import(
 ) -> tuple[str, ...]:
     """Return pending revision IDs already completed in the source table.
 
-    Pass `apply=True` to record those IDs without running their steps.
+    Use a separate table or view containing only completed steps. Set `source_schema`
+    and `revision_column` to locate the IDs. Each new ID must match an applied
+    revision with a post-deploy step.
+
+    Preview by default. Pass `apply=True` to record those IDs without running their steps.
     The source table stays unchanged.
     """
     source = Source(source_table, revision_column, source_schema)
@@ -80,27 +84,32 @@ def post_deploy_import(
 
 
 def init_ledger(config: Config) -> None:
-    """Create an empty ledger when adopting on an existing database."""
+    """Create the completion table if missing. Leave existing records intact.
+
+    Use this once when adopting on an existing database. It does not mark any
+    historical steps complete. Restore lost completion history from backup."""
     _execute(config, Action.INIT, None)
 
 
 def post_deploy(config: Config, through: str | None = None) -> tuple[str, ...]:
     """Run pending steps and return the executed revision IDs in order.
 
-    Stop at the first failure. Earlier committed steps remain recorded.
+    A step exception raises `alembic.util.CommandError` and stops execution.
+    Earlier committed steps remain recorded. Check for partial changes before retrying.
     """
     return _execute(config, Action.RUN, through)
 
 
 def post_deploy_status(config: Config, through: str | None = None) -> tuple[str, ...]:
-    """Return pending revision IDs in execution order."""
+    """Return pending revision IDs in dependency order without executing any steps."""
     return _execute(config, Action.STATUS, through)
 
 
 def post_deploy_baseline(config: Config, through: str, *, apply: bool = False) -> tuple[str, ...]:
     """Return pending IDs through an applied revision, including its dependencies.
 
-    Pass `apply=True` to mark them complete without running them.
+    Preview by default. Pass `apply=True` only after verifying that the work
+    is already complete. This records the IDs without running their steps.
     """
     if not through:
         raise CommandError("A baseline requires an explicit revision (-x through=REVISION).")

@@ -50,18 +50,23 @@ def configure(
     on_version_apply: VersionCallback | Sequence[VersionCallback] | None = None,
     transaction_per_migration: bool = False,
 ) -> EnvironmentOptions:
-    """Return options to unpack with `**configure()` in the online `context.configure()` call.
+    """Return an `EnvironmentOptions` dictionary for the online `context.configure()` call.
+
+    Unpack it with `**configure()`. It supplies `include_name`, `on_version_apply` and
+    `transaction_per_migration` along with the completion table and observer settings.
 
     - `table_name` names the completion table in the Alembic version table's schema.
       Use an unqualified name distinct from the version table.
-    - `include_name` filters objects during autogeneration. The extension excludes the
-      completion table before calling your filter.
-    - `on_version_apply` accepts one callback or a sequence. They run after the extension
-      updates completion history for a migration.
+    - `include_name` takes an Alembic filter (`IncludeNameFn`). It receives
+      `name`, `type_` and `parent_names` and returns a boolean. Autogeneration
+      excludes the completion table before calling your filter.
+    - `on_version_apply` accepts one `VersionCallback` or a sequence. Each receives
+      `ctx`, `step`, `heads` and `run_args` as keyword arguments after the extension's
+      migration hook runs. Return `None`.
     - `transaction_per_migration` controls ordinary migrations. Post-deploy commands
       always request a transaction per step.
     - `on_step_start`, `on_step_complete` and `on_step_error` each take a synchronous
-      callback that receives a `StepEvent` and returns `None`.
+      `Observer` that receives a `StepEvent` and returns `None`.
     """
     if not table_name.strip() or "." in table_name or "\x00" in table_name:
         raise CommandError("Use an unqualified ledger table name")

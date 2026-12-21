@@ -11,13 +11,13 @@ uv add alembic-post-deploy
 
 Use Python 3.11 or newer. Already using Alembic? Follow [Existing Projects](/setup/) and skip initialization.
 
-## New Project
+## Initialize
 
 ```bash
 uv run alembic-pd init_post_deploy migrations
 ```
 
-Set `sqlalchemy.url` in `alembic.ini` to your database URL. The generated environment includes the hooks and a commented `post_deploy()` stub.
+This runs `alembic init` and adds the post-deploy hooks and a commented `post_deploy()` stub. Set `sqlalchemy.url` in `alembic.ini`, then follow [Alembic’s tutorial](https://alembic.sqlalchemy.org/en/latest/tutorial.html#create-a-migration-script) to create your first revision.
 
 ## Add a Post-Deploy Step
 

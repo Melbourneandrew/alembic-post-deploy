@@ -62,13 +62,16 @@ try {
     }
   }
   await page.goto(base);
-  await page.getByRole("heading", { name: "New Project" }).waitFor();
+  await page.getByRole("heading", { name: "Initialize" }).waitFor();
   await page.locator('article p a[href$="/setup/"]').click();
   await page.getByRole("heading", { name: "Existing Projects" }).waitFor();
   await page.getByRole("link", { name: "configure_context()" }).click();
   await page.waitForURL(base + "api/#configure_context");
   await page.locator("h3#configure_context").waitFor();
   await page.locator("h3#post_deploy_status").waitFor({ state: "attached" });
+  const event = await page.locator("h3#stepevent + .snippet pre").innerText();
+  assert.match(event, /revision: str/);
+  assert.doesNotMatch(event, /-> None/);
   assert.match(await page.locator("article").innerText(), /on_step_complete/);
   assert.deepEqual(errors, []);
 } finally {

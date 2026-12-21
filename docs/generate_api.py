@@ -19,6 +19,9 @@ def entry(obj: Callable[..., object], prefix: str = "") -> str:
         raise ValueError(f"Missing docstring for {obj.__name__}")
     name = prefix + obj.__name__
     signature = inspect.signature(obj, annotation_format=Format.STRING)
+    if inspect.isclass(obj):
+        # The constructor signature inherits __init__'s return type.
+        signature = signature.replace(return_annotation=inspect.Signature.empty)
     params = signature.format(max_width=64 - len(name), quote_annotation_strings=False)
     return f"### {obj.__name__}\n\n```python\n{name}{params}\n```\n\n{doc}"
 
@@ -31,6 +34,8 @@ def main() -> None:
         if fn.__module__ == command.__name__ and not name.startswith("_")
     ]
     template = Template((ROOT / "api.template.mdx").read_text())
+    if missing := (exports.keys() | {"commands"}) - set(template.get_identifiers()):
+        raise ValueError(f"Missing public API entries in the template: {sorted(missing)}")
     content = template.substitute(exports, commands="\n\n".join(commands))
     (ROOT / "content/docs/api.mdx").write_text(content)
 

@@ -5,8 +5,17 @@ description: Configure post-deploy steps in env.py, observe execution and run co
 
 ## Environment
 
+Choose one of these patterns inside the online connection block in `env.py`. Keep the surrounding [Alembic setup](/setup/) unchanged.
+
 ```python
+from alembic import context
 from alembic_post_deploy import configure
+
+context.configure(
+    connection=connection,
+    target_metadata=target_metadata,
+    **configure(),
+)
 ```
 
 ${configure}
@@ -15,6 +24,8 @@ ${configure_context}
 
 ```python
 from alembic_post_deploy import configure_context
+
+# Reuse your existing include_name filter.
 
 configure_context(
     connection=connection,
@@ -50,6 +61,8 @@ Observers are for telemetry. The runner logs observer exceptions and preserves t
 
 ## Commands
 
+Pass an Alembic `Config` pointing to your project. Except for `init_post_deploy`, these commands run your online `env.py` against one database. Use an [idle connection with a stable session](/setup/#locks-and-permissions). Run one command at a time.
+
 ```python
 from alembic.config import Config
 from alembic_post_deploy import command
@@ -59,6 +72,8 @@ pending = command.post_deploy_status(config, through="abc")
 executed = command.post_deploy(config, through="abc")
 ```
 
-Replace `abc` with an applied revision ID. Both commands return tuples of revision IDs. Omit `through` to include all applied branches.
+Replace `abc` with an applied revision ID. Both commands return tuples of revision IDs in dependency order. Independent branches can change order. An empty tuple means there was no work.
+
+`through` includes the target and its dependencies. Omit it from status or execution to include all applied branches. A baseline requires a target. An import uses exact IDs instead.
 
 ${commands}
