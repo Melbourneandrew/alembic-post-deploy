@@ -79,7 +79,6 @@ header a,
 button,
 dialog div,
 footer a,
-nav a,
 summary,
 .toolbar,
 .toolbar span {
@@ -190,7 +189,7 @@ aside a {
   border-radius: 7px;
 }
 nav a {
-  gap: 11px;
+  display: block;
 }
 nav svg {
   stroke-width: 1.65;
@@ -376,11 +375,6 @@ footer a[rel="next"] {
   }
   .brand {
     font-size: 18px;
-    gap: 7px;
-  }
-  .brand img {
-    width: 29px;
-    height: 29px;
   }
   .search {
     width: auto;

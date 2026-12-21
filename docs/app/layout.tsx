@@ -5,9 +5,6 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Search from "./search";
 
-const mark = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/mark.svg";
-export const metadata = { icons: { icon: mark } };
-
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
@@ -18,7 +15,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <header>
           <div>
             <Link href="/" className="brand">
-              <img src={mark} width="34" height="34" alt="" />
               alembic-post-deploy
             </Link>
             <Search />

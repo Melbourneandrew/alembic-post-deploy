@@ -1,42 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  ArrowRight,
-  ArrowLeft,
-  BookOpen,
-  Lightbulb,
-  Settings2,
-  FileCode2,
-  Rocket,
-  History,
-  TerminalSquare,
-  Menu,
-  ChevronDown,
-} from "lucide-react";
+import { ArrowRight, ArrowLeft, Menu, ChevronDown } from "lucide-react";
 import { source } from "../source";
 import { CodeBlock } from "../code-block";
 import { Outline } from "../outline";
 
 type Props = { params: Promise<{ slug?: string[] }> };
 const sections = [
-  {
-    title: "Getting Started",
-    pages: [
-      ["why", Lightbulb],
-      ["", BookOpen],
-      ["setup", Settings2],
-    ],
-  },
-  {
-    title: "Guides",
-    pages: [
-      ["writing", FileCode2],
-      ["deployment", Rocket],
-      ["recovery", History],
-    ],
-  },
-  { title: "Reference", pages: [["reference", TerminalSquare]] },
-] as const;
+  { title: "Getting Started", pages: ["why", "", "setup"] },
+  { title: "Guides", pages: ["writing", "deployment", "recovery"] },
+  { title: "Reference", pages: ["reference"] },
+];
 
 export function generateStaticParams() {
   return source.generateParams();
@@ -54,26 +28,22 @@ export default async function Page({ params }: Props) {
   if (!page) notFound();
   const groups = sections.map((group) => ({
     title: group.title,
-    pages: group.pages.map(([slug, Icon]) => ({
-      page: source.getPage(slug ? [slug] : [])!,
-      Icon,
-    })),
+    pages: group.pages.map((slug) => source.getPage(slug ? [slug] : [])!),
   }));
   const pages = groups.flatMap((group) => group.pages);
-  const index = pages.findIndex((entry) => entry.page.url === page.url);
-  const previous = pages[index - 1]?.page;
-  const next = pages[index + 1]?.page;
+  const index = pages.findIndex((entry) => entry.url === page.url);
+  const previous = pages[index - 1];
+  const next = pages[index + 1];
   const { title, description, body: Body, toc } = page.data;
   const links = groups.map((group) => (
     <div className="group" key={group.title}>
       <strong>{group.title}</strong>
-      {group.pages.map(({ page: p, Icon }) => (
+      {group.pages.map((p) => (
         <Link
           key={p.url}
           href={p.url}
           aria-current={p.url === page.url ? "page" : undefined}
         >
-          <Icon size={17} />
           {p.data.title}
         </Link>
       ))}
