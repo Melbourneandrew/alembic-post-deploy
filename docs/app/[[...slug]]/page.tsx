@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ArrowLeft, Menu, ChevronDown } from "lucide-react";
@@ -15,11 +16,35 @@ const sections = [
 export function generateStaticParams() {
   return source.generateParams();
 }
-export async function generateMetadata({ params }: Props) {
+const site = "https://melbourneandrew.github.io/alembic-post-deploy/";
+const images = [
+  {
+    url: site + "social.png",
+    width: 1200,
+    height: 630,
+    alt: "alembic-post-deploy — Two-phase migrations for Alembic",
+  },
+];
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = source.getPage((await params).slug);
+  if (!page) notFound();
+  const title = page.data.title + " · alembic-post-deploy";
+  const preview = {
+    title: page.slugs.length ? title : "alembic-post-deploy",
+    description: page.data.description,
+    images,
+  };
   return {
-    title: page?.data.title + " · alembic-post-deploy",
-    description: page?.data.description,
+    title,
+    description: page.data.description,
+    openGraph: {
+      ...preview,
+      type: "website",
+      siteName: "alembic-post-deploy",
+      url: site + page.slugs.map((slug) => slug + "/").join(""),
+    },
+    twitter: { ...preview, card: "summary_large_image" },
   };
 }
 

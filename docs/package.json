@@ -4,6 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
+    "generate:preview": "node social/render.mjs",
     "generate:api": "uv run --locked --isolated --no-dev --python 3.14 generate_api.py",
     "dev": "pnpm generate:api && next dev",
     "build": "pnpm generate:api && next build --webpack",

@@ -62,6 +62,14 @@ try {
     }
   }
   await page.goto(base);
+  const image = "https://melbourneandrew.github.io/alembic-post-deploy/social.png";
+  for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+    assert.equal(await page.locator(selector).getAttribute("content"), image);
+  }
+  assert.equal(
+    await page.locator('meta[name="twitter:card"]').getAttribute("content"),
+    "summary_large_image",
+  );
   await page.getByRole("heading", { name: "Initialize" }).waitFor();
   await page.locator('article p a[href$="/setup/"]').click();
   await page.getByRole("heading", { name: "Existing Projects" }).waitFor();
