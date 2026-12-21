@@ -1,0 +1,76 @@
+name: Deploy orders to ECS
+on:
+  workflow_call:
+  workflow_dispatch:
+
+# Use the same group for every workflow that migrates this database.
+concurrency:
+  group: orders-production-db
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    environment: production
+    runs-on:
+      group: production-vpc
+      labels: linux
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      ECS_CLUSTER: orders
+      ECR_REPOSITORY: orders
+      # Choose cdk, terraform or pulumi in source control.
+      DEPLOY_TOOL: cdk
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Resolve the image built from this commit
+        run: |
+          [[ "$DEPLOY_TOOL" =~ ^(cdk|terraform|pulumi)$ ]]
+          repo=$(aws ecr describe-repositories --repository-names "$ECR_REPOSITORY" \
+            --query 'repositories[0].repositoryUri' --output text)
+          digest=$(aws ecr describe-images --repository-name "$ECR_REPOSITORY" \
+            --image-ids "imageTag=$GITHUB_SHA" --query 'imageDetails[0].imageDigest' --output text)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "IMAGE=$repo@$digest" >> "$GITHUB_ENV"
+      - name: Upgrade the schema
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: uv run --locked alembic upgrade heads
+      - name: Deploy with AWS CDK
+        if: env.DEPLOY_TOOL == 'cdk'
+        working-directory: infra
+        run: npx --no-install cdk deploy Orders --context "image=$IMAGE" --require-approval never
+      - name: Deploy with Terraform
+        if: env.DEPLOY_TOOL == 'terraform'
+        working-directory: infra
+        run: |
+          terraform init -input=false
+          terraform plan -input=false -var="image=$IMAGE" -out=release.tfplan
+          terraform apply -input=false release.tfplan
+      - name: Deploy with Pulumi
+        if: env.DEPLOY_TOOL == 'pulumi'
+        working-directory: infra
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+        run: pulumi up --stack acme/orders/production --config "image=$IMAGE" --yes --non-interactive
+      - name: Confirm both services reached this release
+        run: ./examples/aws-ecs/check-rollout.sh orders-web orders-worker
+      - name: Run post-deploy steps
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          uv run --locked alembic-pd post_deploy_status
+          uv run --locked alembic-pd post_deploy

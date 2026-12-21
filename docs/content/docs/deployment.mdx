@@ -9,6 +9,13 @@ description: Run each command in its own process. Keep schema migrations and def
 2. Deploy the app and wait for old workers to exit.
 3. Review `uv run alembic-pd post_deploy_status`, then run `uv run alembic-pd post_deploy`.
 
+## Example Pipelines
+
+- [GitHub Actions and ECS](https://github.com/Melbourneandrew/alembic-post-deploy/tree/main/examples/aws-ecs) with AWS CDK, Terraform or Pulumi
+- [GitLab CI and Kubernetes](https://github.com/Melbourneandrew/alembic-post-deploy/tree/main/examples/kubernetes) with one Job per migration phase
+- [Cloud Run](https://github.com/Melbourneandrew/alembic-post-deploy/tree/main/examples/cloud-run) with a traffic switch between Jobs
+- [Docker Compose](https://github.com/Melbourneandrew/alembic-post-deploy/tree/main/examples/compose) with a single-host deployment lock
+
 ## Overlapping Releases
 
 If another release can upgrade the database during rollout, limit work to this release’s applied revision and its ancestors. Replace `abc` with the revision ID.

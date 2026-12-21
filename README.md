@@ -61,6 +61,8 @@ Dropping the table removes its index if it exists. This downgrade also deletes a
 
 ## Deploy
 
+See [deployment examples](https://github.com/Melbourneandrew/alembic-post-deploy/tree/main/examples) for GitHub Actions with AWS CDK, Terraform or Pulumi, plus Kubernetes, Cloud Run and Docker Compose.
+
 ```sh
 uv run alembic upgrade heads
 ```

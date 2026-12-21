@@ -1,0 +1,17 @@
+# Include this file from .gitlab-ci.yml after your image build stage.
+deploy-orders:
+  stage: deploy
+  tags: [production-kubernetes]
+  environment: production
+  resource_group: orders-production-db
+  interruptible: false
+  timeout: 45m
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: false
+  variables:
+    NAMESPACE: orders
+  script:
+    - export IMAGE="$CI_REGISTRY_IMAGE@$IMAGE_DIGEST"
+    - ./examples/kubernetes/deploy.sh
