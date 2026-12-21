@@ -13,13 +13,13 @@ In Alembic, both phases live in one revision. Put changes the new app needs in `
 
 Suppose you remove `users.nickname` from your app. If `upgrade()` drops the column before the rollout, an old worker can still query it. That query fails, even if the new code works perfectly.
 
-## When to Drop the Column
+## What Can Run After Deploy?
 
-1. Keep the column while you deploy code that no longer reads or writes it.
-2. Wait for old workers to drain and for the rollback window to close.
-3. Run `uv run alembic-pd post_deploy` to drop the column.
-
-If the rollback window extends past this release, put the drop in a later revision. Alembic tracks schema revisions, and the extension records which deferred steps finished.
+- **Drop unused columns or tables.** Keep `users.nickname` until the last worker that reads it has exited and you no longer need to roll back to that version.
+- **Build an index.** Start recording `invoices.paid_at` during rollout. Build the index for billing reports afterward.
+- **Tighten constraints.** Make `orders.currency` required once every writer supplies it and every existing order has a value.
+- **Remove a temporary default.** A default can keep old clients working during a rollout. Remove it once all clients send the value themselves.
+- **Backfill data.** A small update can run in `post_deploy()`. For larger backfills, use a job system so you can pause, retry and track batches. See [GitLab’s batched background migrations](https://docs.gitlab.com/development/database/batched_background_migrations/).
 
 ## Related GitHub Resources
 

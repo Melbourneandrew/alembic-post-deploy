@@ -8,7 +8,15 @@ description: The schema must still work for old processes while the new version 
 - `upgrade()` prepares the schema for new code while old processes still run.
 - `post_deploy()` handles changes that can wait. Omit it if there’s nothing to do. Even `pass` counts as a step.
 
-For example, add a nullable column before rollout. Wait until every writer supplies a value and existing rows are filled in before enforcing `NOT NULL`. If that takes another release, put the constraint in a later revision.
+## Post-Deploy Operations
+
+Check these conditions before running each step. If a condition won’t hold by the end of rollout, put the step in a later revision.
+
+- **Drop a column or table** with `op.drop_column()` or `op.drop_table()` once no running process or rollback version needs it.
+- **Create an index** with `op.create_index()` if the app can serve traffic without it. Check whether the build will block writes on your database.
+- **Enforce `NOT NULL`** with `op.alter_column(..., nullable=False)` after all writers supply a value and no nulls remain.
+- **Remove a database default** with `op.alter_column(..., server_default=None)` once every insert supplies the value.
+- **Backfill a small set of rows** with `op.execute()`. Update only rows that still need the change. For larger updates, use [batched background jobs](https://docs.gitlab.com/development/database/batched_background_migrations/) and verify completion before adding constraints.
 
 ## Transaction Ownership
 
