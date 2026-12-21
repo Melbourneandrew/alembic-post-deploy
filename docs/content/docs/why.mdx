@@ -3,17 +3,13 @@ title: Why Post-Deploy?
 description: During a rolling deploy, two versions of your app share one database.
 ---
 
-## GitLab’s Approach
-
-[GitLab’s Post Deployment Migrations guide](https://docs.gitlab.com/development/database/post_deployment_migrations/) inspired this extension. GitLab keeps deferred Rails migrations in `db/post_migrate`. Its deployment pipeline can skip those files during the initial upgrade and run them after rollout.
-
-In Alembic, both phases live in one revision. Put changes the new app needs in `upgrade()`. Put changes that must wait for old processes to exit in `post_deploy()`.
-
-## What Can Break?
-
 Suppose you remove `users.nickname` from your app. If `upgrade()` drops the column before the rollout, an old worker can still query it. That query fails, even if the new code works perfectly.
 
-## What Can Run After Deploy?
+In Alembic, you can keep both phases in one revision. Use `upgrade()` for changes the new code needs. Run `post_deploy()` once the old workers have exited and it’s safe to drop the column.
+
+[GitLab’s post-deployment migrations](https://docs.gitlab.com/development/database/post_deployment_migrations/) inspired this approach. It keeps the database compatible with both versions during rollout and lets you ship code without waiting for slow operations like index builds.
+
+## What Should Run After Deploy?
 
 - **Drop unused columns or tables.** Keep `users.nickname` until the last worker that reads it has exited and you no longer need to roll back to that version.
 - **Build an index.** Start recording `invoices.paid_at` during rollout. Build the index for billing reports afterward.

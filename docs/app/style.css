@@ -8,7 +8,7 @@
   --surface: light-dark(#f7f7fa, #1b1b23);
   --accent: light-dark(#5b3aca, #bba7ff);
   --selected: light-dark(#f0edff, #2b2347);
-  --mono: "IBM Plex Mono", monospace;
+  --mono: var(--plex-mono), monospace;
   --header: 68px;
   scroll-padding-top: calc(var(--header) + 28px);
 }
@@ -20,7 +20,7 @@ body {
   background: var(--paper);
   color: var(--ink);
   font:
-    16.5px/1.68 "IBM Plex Sans Variable",
+    16.5px/1.68 var(--plex-sans),
     sans-serif;
 }
 a {
@@ -279,7 +279,7 @@ code {
 }
 .toolbar button {
   font:
-    500 13px "IBM Plex Sans Variable",
+    500 13px var(--plex-sans),
     sans-serif;
   gap: 6px;
   padding: 6px;
