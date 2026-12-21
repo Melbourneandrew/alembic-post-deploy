@@ -7,7 +7,13 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True)
 class StepEvent:
-    """A running or finished post_deploy function. Durations include the commit."""
+    """An immutable event for one `post_deploy()` step, identified by its `revision` ID.
+
+    - `on_step_start` runs before the function with `elapsed_seconds` set to zero.
+    - `on_step_complete` runs after commit. The elapsed time includes the commit.
+    - `on_step_error` receives the original exception in `error`. If the connection
+      failed during commit, check status before retrying.
+    """
 
     revision: str
     elapsed_seconds: float = 0.0

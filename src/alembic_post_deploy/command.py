@@ -70,7 +70,11 @@ def post_deploy_import(
     source_schema: str | None = None,
     apply: bool = False,
 ) -> tuple[str, ...]:
-    """Preview or import exact completed IDs from another table, leaving it untouched."""
+    """Return pending revision IDs already completed in the source table.
+
+    Pass `apply=True` to record those IDs without running their steps.
+    The source table stays unchanged.
+    """
     source = Source(source_table, revision_column, source_schema)
     return _execute(config, Action.IMPORT if apply else Action.STATUS, None, source)
 
@@ -81,7 +85,10 @@ def init_ledger(config: Config) -> None:
 
 
 def post_deploy(config: Config, through: str | None = None) -> tuple[str, ...]:
-    """Run pending steps and return successfully executed revision IDs."""
+    """Run pending steps and return the executed revision IDs in order.
+
+    Stop at the first failure. Earlier committed steps remain recorded.
+    """
     return _execute(config, Action.RUN, through)
 
 
@@ -91,7 +98,10 @@ def post_deploy_status(config: Config, through: str | None = None) -> tuple[str,
 
 
 def post_deploy_baseline(config: Config, through: str, *, apply: bool = False) -> tuple[str, ...]:
-    """Preview or acknowledge historical steps through an applied revision."""
+    """Return pending IDs through an applied revision, including its dependencies.
+
+    Pass `apply=True` to mark them complete without running them.
+    """
     if not through:
         raise CommandError("A baseline requires an explicit revision (-x through=REVISION).")
     return _execute(config, Action.BASELINE if apply else Action.STATUS, through)
@@ -100,7 +110,11 @@ def post_deploy_baseline(config: Config, through: str, *, apply: bool = False) -
 def init_post_deploy(
     config: Config, directory: str, template: str = "generic", package: bool = False
 ) -> None:
-    """Initialize a migration environment with post-deploy hooks and revision template."""
+    """Create a migration environment with post-deploy hooks and a revision template.
+
+    Choose `generic`, `async`, `pyproject` or `pyproject_async`. Set `package=True`
+    to create Python package directories.
+    """
     if template not in {"generic", "async", "pyproject", "pyproject_async"}:
         raise CommandError(f"Unsupported post-deploy template: {template}")
     alembic.init(config, directory, template=template, package=package)

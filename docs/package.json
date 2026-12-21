@@ -4,9 +4,10 @@
   "type": "module",
   "packageManager": "pnpm@9.15.0",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build --webpack",
-    "typecheck": "next typegen && tsc --noEmit"
+    "generate:api": "uv run --locked --isolated --no-dev --python 3.14 generate_api.py",
+    "dev": "pnpm generate:api && next dev",
+    "build": "pnpm generate:api && next build --webpack",
+    "typecheck": "pnpm generate:api && next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@fontsource-variable/ibm-plex-sans": "^5.3.1",

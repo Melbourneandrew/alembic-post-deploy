@@ -50,7 +50,19 @@ def configure(
     on_version_apply: VersionCallback | Sequence[VersionCallback] | None = None,
     transaction_per_migration: bool = False,
 ) -> EnvironmentOptions:
-    """Pass these options to context.configure() in your online environment."""
+    """Return options to unpack with `**configure()` in the online `context.configure()` call.
+
+    - `table_name` names the completion table in the Alembic version table's schema.
+      Use an unqualified name distinct from the version table.
+    - `include_name` filters objects during autogeneration. The extension excludes the
+      completion table before calling your filter.
+    - `on_version_apply` accepts one callback or a sequence. They run after the extension
+      updates completion history for a migration.
+    - `transaction_per_migration` controls ordinary migrations. Post-deploy commands
+      always request a transaction per step.
+    - `on_step_start`, `on_step_complete` and `on_step_error` each take a synchronous
+      callback that receives a `StepEvent` and returns `None`.
+    """
     if not table_name.strip() or "." in table_name or "\x00" in table_name:
         raise CommandError("Use an unqualified ledger table name")
     callbacks = (on_version_apply,) if callable(on_version_apply) else tuple(on_version_apply or ())
@@ -98,7 +110,13 @@ def configure_context(
     on_step_error: Observer | None = None,
     **options: Any,
 ) -> None:
-    """Replace context.configure in an existing env.py, retaining Alembic options."""
+    """Replace the online `context.configure()` call and keep its existing arguments.
+
+    Use this wrapper if you already pass `include_name`, `on_version_apply` or
+    `transaction_per_migration`. It combines those options with the extension's hooks
+    and forwards the remaining Alembic options. Omit `**configure()`. The same
+    `table_name` and step callbacks work with either function.
+    """
     if table_name == options.get("version_table", "alembic_version"):
         raise CommandError("The completion table must differ from Alembic's version table")
     hooks = configure(

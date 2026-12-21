@@ -15,3 +15,4 @@ out/
 *.tsbuildinfo
 .DS_Store
 .env*
+/docs/content/docs/api.mdx

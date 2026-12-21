@@ -199,6 +199,11 @@ nav a[aria-current] {
   color: var(--accent);
   font-weight: 570;
 }
+aside {
+  max-height: calc(100dvh - var(--header) - 72px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
 aside a {
   display: block;
   border-left: 1px solid var(--line);

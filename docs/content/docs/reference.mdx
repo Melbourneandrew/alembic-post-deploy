@@ -1,62 +1,31 @@
 ---
-title: Command Reference
-description: Use the extended Alembic CLI or call the same commands from Python.
+title: CLI
+description: alembic-pd adds six commands to the standard Alembic CLI.
 ---
 
-## Terminal
+## Commands
 
-Run `uv run alembic-pd --help` to see Alembic's commands alongside the additional commands.
+Run `uv run alembic-pd --help` for the full list. To call these commands from Python, see the [Python API](/api/#commands).
 
 - `init_post_deploy migrations` creates an environment.
 - `init_ledger` creates empty completion history for an existing environment.
 - `post_deploy_status` lists outstanding revision IDs.
 - `post_deploy` executes outstanding steps.
-- `post_deploy_import SOURCE_TABLE` previews a [selective import](/setup/#bring-over-completed-steps). Supply `-x apply=true` to write it.
-- `post_deploy_baseline` previews historical steps to acknowledge. Requires an explicit target. Supply `-x apply=true` to record them.
+- `post_deploy_import SOURCE_TABLE` previews a [selective import](/setup/#bring-over-completed-steps).
+- `post_deploy_baseline` previews historical steps to acknowledge.
 
-Use `-x through=REVISION` before `post_deploy`, `post_deploy_status` or `post_deploy_baseline` to select an applied revision and its dependencies. Imports use exact IDs and reject this option.
+## Options
 
-## Python
+Pass `-x` options before the command.
 
-```python
-from alembic.config import Config
-from alembic_post_deploy import command
+- `-x through=REVISION` limits `post_deploy_status` and `post_deploy` to an applied revision and its dependencies. A baseline requires this option. Imports reject it.
+- `-x apply=true` records the IDs selected by an import or baseline without running the steps. Both commands default to a preview.
+- `-x source_schema=SCHEMA` and `-x revision_column=COLUMN` select the import source schema and revision column. The default column is `revision_id`.
 
-config = Config("alembic.ini")
-pending = command.post_deploy_status(config, through="abc")
-executed = command.post_deploy(config, through="abc")
+```bash
+uv run alembic-pd -x through=abc123 post_deploy_status
 ```
-
-Replace `abc` with an applied revision ID. Both commands return tuples of revision IDs. Omit `through` to include all applied branches.
 
 ## Completion History
 
 Alembic records the schema's current heads in its version table. The extension tracks completed steps separately in `alembic_post_deploy`. The environment hooks exclude this table from autogeneration.
-
-## Observe Execution
-
-Pass synchronous callbacks to `configure()` or `configure_context()` in your online environment. Each callback receives one immutable `StepEvent`.
-
-```python
-import logging
-
-from alembic import context
-from alembic_post_deploy import StepEvent, configure
-
-log = logging.getLogger(__name__)
-
-def finished(event: StepEvent) -> None:
-    log.info("Completed %s in %.3fs", event.revision, event.elapsed_seconds)
-
-context.configure(
-    connection=connection,
-    target_metadata=target_metadata,
-    **configure(on_step_complete=finished),
-)
-```
-
-- `on_step_start` runs before the function. Its elapsed time is zero.
-- `on_step_complete` runs after the transaction commits. Elapsed time includes the commit.
-- `on_step_error` receives the original exception in `event.error`. Check status before retrying if the connection failed during commit.
-
-Observers are for telemetry. The runner logs observer exceptions and preserves the migration outcome. Do not use the migration connection from an observer. A crash can prevent notification even after a successful commit. Status, baseline and import commands never emit step events.

@@ -1,0 +1,64 @@
+---
+title: Python API
+description: Configure post-deploy steps in env.py, observe execution and run commands from Python.
+---
+
+## Environment
+
+```python
+from alembic_post_deploy import configure
+```
+
+${configure}
+
+${configure_context}
+
+```python
+from alembic_post_deploy import configure_context
+
+configure_context(
+    connection=connection,
+    target_metadata=target_metadata,
+    include_name=include_name,
+    transaction_per_migration=True,
+)
+```
+
+## Observe Execution
+
+${StepEvent}
+
+```python
+import logging
+
+from alembic import context
+from alembic_post_deploy import StepEvent, configure
+
+log = logging.getLogger(__name__)
+
+def finished(event: StepEvent) -> None:
+    log.info("Completed %s in %.3fs", event.revision, event.elapsed_seconds)
+
+context.configure(
+    connection=connection,
+    target_metadata=target_metadata,
+    **configure(on_step_complete=finished),
+)
+```
+
+Observers are for telemetry. The runner logs observer exceptions and preserves the migration outcome. Do not use the migration connection from an observer. A crash can prevent notification even after a successful commit. Status, baseline and import commands never emit step events.
+
+## Commands
+
+```python
+from alembic.config import Config
+from alembic_post_deploy import command
+
+config = Config("alembic.ini")
+pending = command.post_deploy_status(config, through="abc")
+executed = command.post_deploy(config, through="abc")
+```
+
+Replace `abc` with an applied revision ID. Both commands return tuples of revision IDs. Omit `through` to include all applied branches.
+
+${commands}

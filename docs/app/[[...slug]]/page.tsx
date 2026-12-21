@@ -9,7 +9,7 @@ type Props = { params: Promise<{ slug?: string[] }> };
 const sections = [
   { title: "Getting Started", pages: ["why", "", "setup"] },
   { title: "Guides", pages: ["writing", "deployment", "recovery"] },
-  { title: "Reference", pages: ["reference"] },
+  { title: "Reference", pages: ["reference", "api"] },
 ];
 
 export function generateStaticParams() {

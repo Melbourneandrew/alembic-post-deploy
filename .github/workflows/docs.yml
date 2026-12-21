@@ -2,10 +2,10 @@ name: Documentation
 
 on:
   pull_request:
-    paths: ['docs/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', 'src/alembic_post_deploy/**', 'pyproject.toml', 'uv.lock', '.github/workflows/docs.yml']
   push:
     branches: [main]
-    paths: ['docs/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', 'src/alembic_post_deploy/**', 'pyproject.toml', 'uv.lock', '.github/workflows/docs.yml']
   workflow_dispatch:
 
 permissions:
@@ -19,6 +19,7 @@ jobs:
         working-directory: docs
     steps:
       - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: docs/package.json
